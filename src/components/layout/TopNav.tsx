@@ -1,0 +1,86 @@
+import React from 'react';
+import { Home, Building2, MapPin, ShoppingBag, User } from 'lucide-react';
+import { useDenhub } from '../../services/store';
+
+export const TopNav: React.FC = () => {
+  const { route, navigate, tr } = useDenhub();
+
+  const navItems = [
+    { path: '/clinics', label: tr('navClinics'), icon: Building2 },
+    { path: '/map', label: tr('navMap'), icon: MapPin },
+    { path: '/marketplace', label: tr('navMarketplace'), icon: ShoppingBag },
+    { path: '/academy', label: tr('navAcademy'), icon: Home },
+    { path: '/account', label: tr('navAccount'), icon: User },
+  ];
+
+  const mobileItems = [
+    { path: '/', label: 'Trang chủ', en: 'Home', icon: Home },
+    { path: '/clinics', label: tr('navClinics'), en: tr('navClinics'), icon: Building2 },
+    { path: '/map', label: tr('navMap'), en: tr('navMap'), icon: MapPin },
+    { path: '/marketplace', label: tr('navMarketplace'), en: tr('navMarketplace'), icon: ShoppingBag },
+    { path: '/account', label: tr('navAccount'), en: tr('navAccount'), icon: User },
+  ];
+
+  return (
+    <>
+      {/* Strict 3-zone top bar contract */}
+      <header className="sticky top-0 z-40 h-14 bg-white border-b border-[#D6E2E4]">
+        <div className="max-w-[1360px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
+          <button
+            onClick={() => navigate('/')}
+            className="text-lg font-bold tracking-tight text-[#0B4F54] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            DENHUB
+          </button>
+
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#3E5163]" aria-label="Primary">
+            {navItems.map((item) => {
+              const active = route === item.path || (item.path !== '/' && route.startsWith(item.path + '/'));
+              return (
+                <button
+                  key={item.path}
+                  onClick={() => navigate(item.path)}
+                  className={`py-1 whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+                    active ? 'text-[#0B4F54] border-[#0B4F54]' : 'border-transparent hover:text-[#0F2233] hover:border-[#D6E2E4]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <button
+            onClick={() => navigate('/booking')}
+            className="px-4 py-2 text-xs sm:text-sm font-medium text-white bg-[#0B4F54] rounded-md hover:bg-[#083B3F] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {tr('bookNow')}
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile bottom navigation bar (compact height <= 56px to respect 15% sticky cap) */}
+      <nav
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-14 bg-white border-t border-[#D6E2E4] grid grid-cols-5"
+        aria-label="Mobile Navigation"
+      >
+        {mobileItems.map((item) => {
+          const Icon = item.icon;
+          const active = item.path === '/' ? route === '/' : route.startsWith(item.path);
+          return (
+            <button
+              key={item.path}
+              onClick={() => navigate(item.path)}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+                active ? 'text-[#0B4F54]' : 'text-[#5D6F80]'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span className="truncate max-w-[68px]">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </>
+  );
+};

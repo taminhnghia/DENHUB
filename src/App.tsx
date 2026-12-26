@@ -1,0 +1,135 @@
+import React from 'react';
+import { DenhubProvider, useDenhub } from './services/store';
+import { TopNav } from './components/layout/TopNav';
+import { Footer } from './components/layout/Footer';
+import { CommandPalette } from './components/layout/CommandPalette';
+import { WorkspaceShell } from './components/layout/WorkspaceShell';
+import { ToastList } from './components/ui/Primitives';
+
+// Public consumer portal pages
+import { HomePage } from './pages/public/HomePage';
+import { ClinicsPage, ClinicDetailPage } from './pages/public/ClinicsPage';
+import { DentistsPage, DentistDetailPage, ServicesPage, ServiceDetailPage } from './pages/public/DentistsServicesPages';
+import { MapPage } from './pages/public/MapPage';
+import { BookingPage } from './pages/public/BookingPage';
+import { MarketplacePage } from './pages/public/MarketplacePage';
+import { AcademyPage, CareersPage } from './pages/public/AcademyCareersPages';
+import { JournalPage, PromotionsPage, MembershipPage } from './pages/public/CommunityPages';
+import { PatientAccountPage } from './pages/public/PatientAccountPage';
+
+// Workspace business pages
+import { ClinicOSPage } from './pages/workspace/ClinicOSPage';
+import { OdontogramPage } from './pages/workspace/OdontogramPage';
+import { ImagingPage, SpecialtiesPage, TreatmentPlansPage } from './pages/workspace/ClinicalModulesPage';
+import { FinancePage } from './pages/workspace/FinancePage';
+import { InventoryPage, EquipmentPage } from './pages/workspace/InventoryEquipmentPage';
+import { LabWorkspacePage } from './pages/workspace/LabWorkspacePage';
+import { CrmPage, HrPage, InsurancePage, AiAssistantPage } from './pages/workspace/EnterpriseModulesPage';
+import { BiDashboardPage, MasterDataPage, AdminPlatformPage } from './pages/workspace/AdminPlatformPage';
+
+const RouterView: React.FC = () => {
+  const { route, toasts, dismissToast, navigate } = useDenhub();
+
+  // Strip trailing slash except root
+  const path = route.length > 1 && route.endsWith('/') ? route.slice(0, -1) : route;
+  const cleanPath = path.split('?')[0];
+
+  const isWorkspace = cleanPath === '/workspace' || cleanPath.startsWith('/workspace/');
+
+  const renderWorkspace = () => {
+    switch (cleanPath) {
+      case '/workspace':
+      case '/workspace/clinic':
+        return <ClinicOSPage />;
+      case '/workspace/odontogram':
+        return <OdontogramPage />;
+      case '/workspace/imaging':
+        return <ImagingPage />;
+      case '/workspace/specialties':
+        return <SpecialtiesPage />;
+      case '/workspace/treatment-plans':
+        return <TreatmentPlansPage />;
+      case '/workspace/finance':
+        return <FinancePage />;
+      case '/workspace/inventory':
+        return <InventoryPage />;
+      case '/workspace/equipment':
+        return <EquipmentPage />;
+      case '/workspace/lab':
+        return <LabWorkspacePage />;
+      case '/workspace/crm':
+        return <CrmPage />;
+      case '/workspace/hr':
+        return <HrPage />;
+      case '/workspace/insurance':
+        return <InsurancePage />;
+      case '/workspace/ai':
+        return <AiAssistantPage />;
+      case '/workspace/bi':
+        return <BiDashboardPage />;
+      case '/workspace/master-data':
+        return <MasterDataPage />;
+      case '/workspace/admin':
+      case '/workspace/security':
+        return <AdminPlatformPage />;
+      default:
+        return <ClinicOSPage />;
+    }
+  };
+
+  const renderPublic = () => {
+    if (cleanPath === '/' || cleanPath === '') return <HomePage />;
+    if (cleanPath === '/clinics') return <ClinicsPage />;
+    if (cleanPath.startsWith('/clinics/')) return <ClinicDetailPage slug={cleanPath.replace('/clinics/', '')} />;
+    if (cleanPath === '/dentists') return <DentistsPage />;
+    if (cleanPath.startsWith('/dentists/')) return <DentistDetailPage slug={cleanPath.replace('/dentists/', '')} />;
+    if (cleanPath === '/services') return <ServicesPage />;
+    if (cleanPath.startsWith('/services/')) return <ServiceDetailPage slug={cleanPath.replace('/services/', '')} />;
+    if (cleanPath === '/map') return <MapPage />;
+    if (cleanPath === '/booking') return <BookingPage />;
+    if (cleanPath === '/marketplace') return <MarketplacePage />;
+    if (cleanPath === '/academy') return <AcademyPage />;
+    if (cleanPath === '/careers') return <CareersPage />;
+    if (cleanPath === '/journal') return <JournalPage />;
+    if (cleanPath === '/promotions') return <PromotionsPage />;
+    if (cleanPath === '/membership') return <MembershipPage />;
+    if (cleanPath === '/account') return <PatientAccountPage />;
+
+    return (
+      <div className="max-w-md mx-auto px-4 py-20 text-center">
+        <p className="font-mono text-sm text-[#0B4F54]">404</p>
+        <h1 className="text-xl font-bold text-[#0F2233] mt-1">Không tìm thấy trang yêu cầu</h1>
+        <button
+          onClick={() => navigate('/')}
+          className="mt-5 px-4 py-2 text-sm font-medium bg-[#0B4F54] text-white rounded-md cursor-pointer"
+        >
+          Về trang chủ DENHUB
+        </button>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      {isWorkspace ? (
+        <WorkspaceShell>{renderWorkspace()}</WorkspaceShell>
+      ) : (
+        <div className="min-h-screen flex flex-col bg-[#F7FAFA]">
+          <TopNav />
+          <main className="flex-1">{renderPublic()}</main>
+          <Footer />
+        </div>
+      )}
+      <CommandPalette />
+      <ToastList toasts={toasts} onDismiss={dismissToast} />
+    </>
+  );
+};
+
+export default function App() {
+  return (
+    <DenhubProvider>
+      <RouterView />
+    </DenhubProvider>
+  );
+}

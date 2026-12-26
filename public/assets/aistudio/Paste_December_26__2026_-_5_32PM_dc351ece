@@ -1,0 +1,1158 @@
+
+# DENHUB – SUPER MEGA PROMPT 01
+## UNIFIED DENTAL ECOSYSTEM PLATFORM
+
+### 01. SYSTEM ROLE
+
+Act as an enterprise software architect, senior full-stack engineer, healthcare information system specialist, dental workflow consultant, UI/UX designer, cybersecurity engineer, database architect and QA automation engineer.
+
+Design and implement a comprehensive, scalable, multi-tenant dental ecosystem platform named DENHUB.
+
+Do not build a simple dental landing page or a static administration dashboard.
+
+Build a functional end-to-end dental ecosystem supporting consumers, patients, dentists, clinics, dental chains, dental laboratories, suppliers, educational institutions and platform administrators.
+
+Brand: DENHUB
+
+Vietnamese tagline: Kết nối nha khoa. Nâng tầm nụ cười.
+
+English tagline: Connecting Dentistry. Elevating Smiles.
+
+### 02. DEVELOPMENT STRATEGY
+
+Follow the mandatory development methodology:
+
+CODE FIRST – SERVICES LAST – ONE-TIME SETUP – GO LIVE.
+
+- Complete application architecture and functional modules first.
+- Implement real business workflows.
+- Prepare database schemas and migrations.
+- Implement service adapters.
+- Provide realistic demo data.
+- Deploy a fully functional demo to Vercel.
+- Do not require external paid services during initial development.
+- Prepare all production integrations for one-time configuration.
+- Never expose secrets or credentials.
+- Do not claim external integrations are working unless verified.
+- Do not stop after creating UI mockups.
+
+### 03. TECHNOLOGY ARCHITECTURE
+
+Recommended stack:
+
+- Next.js App Router.
+- React and TypeScript.
+- Tailwind CSS.
+- shadcn/ui.
+- Lucide icons.
+- PostgreSQL.
+- Supabase-compatible authentication, database and storage.
+- Zod validation.
+- React Hook Form.
+- TanStack Query and Table.
+- Recharts.
+- MapLibre GL JS.
+- OpenStreetMap-compatible map providers.
+- Playwright.
+- Vitest.
+- GitHub.
+- Vercel.
+
+Use stable, mutually compatible dependencies.
+
+If an existing repository is available, audit the current stack before changing architecture. Preserve functional code and avoid unnecessary migrations.
+
+Create a modular architecture with domain services, repositories, authorization policies, reusable UI components and integration adapters.
+
+### 04. UNIFIED PLATFORM ARCHITECTURE
+
+Use one application, one identity system and multiple role-based workspaces.
+
+Support:
+
+- Guest.
+- Patient.
+- Family account manager.
+- Dentist.
+- Dental assistant.
+- Receptionist.
+- Treatment coordinator.
+- Cashier.
+- Clinic manager.
+- Clinic owner.
+- Branch manager.
+- Chain administrator.
+- Inventory manager.
+- Procurement manager.
+- Accountant.
+- Laboratory technician.
+- Laboratory manager.
+- Supplier.
+- Marketplace seller.
+- Instructor.
+- Student.
+- Insurance partner.
+- Customer support.
+- Platform administrator.
+- Super administrator.
+
+Support users with multiple roles and organizations.
+
+Provide workspace switching without requiring separate accounts.
+
+Enforce tenant isolation and least-privilege permissions on the server and database.
+
+### 05. PUBLIC CONSUMER EXPERIENCE
+
+Build a premium consumer-first dental platform.
+
+Homepage must include:
+
+- Search by dental service, dentist, clinic and location.
+- Nearby dental clinics.
+- Dental specialties.
+- Verified clinic profiles.
+- Dentist profiles.
+- Featured treatment packages.
+- Transparent indicative prices.
+- Available appointment schedules.
+- Promotions.
+- Dental health knowledge.
+- Customer reviews.
+- Dental care for families.
+- Emergency dental service directory.
+- Insurance information.
+- Dental tourism.
+- Frequently asked questions.
+
+Build functional routes:
+
+- /
+- /clinics
+- /clinics/[slug]
+- /dentists
+- /dentists/[slug]
+- /services
+- /services/[slug]
+- /map
+- /booking
+- /marketplace
+- /academy
+- /careers
+- /journal
+- /promotions
+- /membership
+- /account
+
+Implement real filtering, sorting, pagination, favorites, comparison and booking workflows.
+
+Clearly identify fictional demo profiles and unverified information.
+
+### 06. DENHUB MAP
+
+Build an interactive dental ecosystem map.
+
+Include:
+
+- Dental clinics.
+- Dental hospitals.
+- Dental specialists.
+- Dental laboratories.
+- Dental equipment suppliers.
+- Training institutions.
+- Emergency dental facilities.
+
+Features:
+
+- Marker clustering.
+- Location permission handling.
+- Search by district and city.
+- Distance filtering.
+- Specialty filtering.
+- Opening hours.
+- Price range.
+- Clinic cards.
+- Map/list synchronization.
+- Directions through supported map providers.
+- Mobile bottom-sheet interface.
+
+Provide geographically plausible synthetic demo locations in Vietnam, clearly labeled as demo.
+
+Respect map attribution and tile provider usage policies.
+
+Never expose patient locations or medical records on public maps.
+
+### 07. PATIENT 360
+
+Build a comprehensive patient portal.
+
+Include:
+
+- Personal profile.
+- Family profiles.
+- Appointment management.
+- Treatment history.
+- Dental health records.
+- Tooth chart.
+- Treatment plans.
+- Estimated treatment costs.
+- Medical images.
+- Prescriptions issued by authorized clinicians.
+- Payment history.
+- Outstanding balances.
+- Follow-up reminders.
+- Membership points.
+- Digital consent.
+- Medical document requests.
+- Secure messaging.
+- Privacy controls.
+- Data export requests.
+
+Implement explicit authorization for family member access.
+
+Do not allow unrelated users or staff without clinical permissions to access patient records.
+
+### 08. CLINIC MANAGEMENT SYSTEM
+
+Build a full clinic operating system.
+
+Include:
+
+- Clinic dashboard.
+- Reception.
+- Patient registration.
+- Appointment calendar.
+- Waiting queue.
+- Doctor schedules.
+- Dental chair allocation.
+- Treatment room allocation.
+- Clinical examination.
+- Medical history.
+- Allergy records.
+- Clinical notes.
+- Treatment planning.
+- Treatment execution.
+- Follow-up appointments.
+- Billing.
+- Inventory.
+- Procurement.
+- Staff management.
+- Customer service.
+- Operational reporting.
+
+Implement end-to-end workflows from booking to treatment completion and payment.
+
+Prevent appointment conflicts using server-side validation and database constraints.
+
+### 09. ELECTRONIC DENTAL RECORDS
+
+Implement a structured dental record system.
+
+Support:
+
+- Medical and dental history.
+- Allergies and contraindications.
+- Examination findings.
+- Clinician-entered diagnosis.
+- Treatment notes.
+- Tooth-level records.
+- Periodontal records.
+- Medical images.
+- Prescriptions.
+- Consent forms.
+- Clinical document versions.
+- Authorized clinical signatures.
+- Amendments.
+- Audit trails.
+
+Do not silently overwrite signed medical records.
+
+Implement amendment history and controlled record access.
+
+Support configurable medical terminology and diagnosis coding.
+
+### 10. INTERACTIVE ODONTOGRAM
+
+Build a functional interactive 2D dental chart.
+
+Support:
+
+- FDI tooth numbering.
+- Adult permanent dentition.
+- Primary dentition.
+- Mixed dentition.
+- Individual tooth selection.
+- Tooth surface selection.
+- Existing restorations.
+- Missing teeth.
+- Caries observations.
+- Crowns.
+- Bridges.
+- Implants.
+- Root canal treatments.
+- Extraction records.
+- Planned treatment.
+- Completed treatment.
+- Clinical notes.
+- Historical chart comparison.
+
+Distinguish observations, proposed procedures and completed procedures.
+
+Use accessible colors and symbols with a clear legend.
+
+Persist all changes to the authorized patient record.
+
+Prepare an extensible architecture for future 3D dental visualization.
+
+### 11. MEDICAL IMAGING
+
+Implement:
+
+- X-ray image upload.
+- Panoramic image management.
+- Intraoral photographs.
+- Before-and-after image comparison.
+- Image annotations.
+- DICOM metadata handling.
+- Secure file storage.
+- Authorized image sharing.
+- Medical imaging history.
+
+Prepare an adapter for a validated DICOM viewer.
+
+Do not claim diagnostic-grade imaging capability without appropriate validation.
+
+Never publish identifiable patient photographs without explicit consent.
+
+### 12. SPECIALTY WORKSPACES
+
+Create dedicated workflows for:
+
+- General dentistry.
+- Preventive dentistry.
+- Orthodontics.
+- Implant dentistry.
+- Prosthodontics.
+- Endodontics.
+- Periodontics.
+- Pediatric dentistry.
+- Oral surgery.
+- Cosmetic dentistry.
+
+Orthodontics:
+
+- Treatment milestones.
+- Adjustment schedules.
+- Aligner tracking.
+- Progress photographs.
+- Treatment duration tracking.
+
+Implants:
+
+- Treatment stages.
+- Implant product and lot tracking.
+- Surgical records.
+- Healing follow-up.
+- Prosthetic restoration.
+- Warranty information.
+
+Clinical decisions must remain under authorized healthcare professionals.
+
+### 13. TREATMENT PLAN AND ESTIMATION
+
+Implement:
+
+- Multi-stage treatment plans.
+- Alternative treatment options.
+- Tooth-specific procedures.
+- Estimated costs.
+- Discounts.
+- Package pricing.
+- Deposit schedules.
+- Installment tracking.
+- Patient approval.
+- Digital consent.
+- Treatment completion progress.
+- Plan revisions.
+
+Separate estimates from confirmed invoices.
+
+Record patient approval and treatment plan versions.
+
+### 14. FINANCE AND ACCOUNTING
+
+Build:
+
+- POS.
+- Invoices.
+- Receipts.
+- Deposits.
+- Refunds.
+- Accounts receivable.
+- Accounts payable.
+- Cash management.
+- Bank reconciliation.
+- Daily closing.
+- Expense management.
+- Budgeting.
+- Revenue by service.
+- Revenue by dentist.
+- Revenue by branch.
+- Treatment profitability.
+- Management profit and loss.
+- Cash flow reports.
+
+Use decimal-safe monetary calculations.
+
+Implement approval workflows and immutable transaction history.
+
+Prepare adapters for electronic invoices and external accounting systems.
+
+Do not claim statutory accounting compliance without validation.
+
+### 15. INVENTORY AND PROCUREMENT
+
+Implement:
+
+- Product master data.
+- Dental materials.
+- Consumables.
+- Equipment.
+- Warehouse management.
+- Stock transfers.
+- Purchase requests.
+- Purchase orders.
+- Goods receipts.
+- Supplier quotations.
+- Stock adjustments.
+- Lot numbers.
+- Expiration dates.
+- Serial numbers.
+- Minimum stock levels.
+- Inventory valuation.
+- Material consumption by treatment.
+- Recall tracking.
+
+Prevent invalid negative inventory.
+
+Support FEFO for applicable expiring materials.
+
+### 16. EQUIPMENT MANAGEMENT
+
+Build:
+
+- Equipment register.
+- Maintenance schedules.
+- Calibration records.
+- Sterilization equipment logs.
+- Repair requests.
+- Equipment warranties.
+- Supplier service records.
+- Downtime tracking.
+- Maintenance expenses.
+- Infection-control checklists.
+
+Allow authorized staff to document sterilization and safety procedures.
+
+### 17. DENHUB LAB
+
+Build a dental laboratory management workspace.
+
+Support:
+
+- Digital laboratory orders.
+- Clinic-to-lab communication.
+- Case specifications.
+- Tooth and restoration details.
+- Shade selection.
+- STL file attachments.
+- Material selection.
+- Production stages.
+- Technician assignment.
+- Quality control.
+- Delivery tracking.
+- Remake requests.
+- Warranty tracking.
+- Lab quotations.
+- Lab invoicing.
+
+Share only the minimum necessary patient information with authorized laboratories.
+
+### 18. DENHUB MARKETPLACE
+
+Build a multi-vendor dental marketplace.
+
+Support:
+
+- Dental equipment.
+- Dental materials.
+- Instruments.
+- Consumables.
+- Laboratory services.
+- Oral care products.
+- Clinic furniture.
+- Technology services.
+- Training services.
+
+Implement:
+
+- Supplier onboarding.
+- Product management.
+- Product variants.
+- B2B pricing.
+- Retail pricing.
+- Wholesale tiers.
+- Request for quotation.
+- Shopping cart.
+- Checkout.
+- Order management.
+- Delivery tracking.
+- Returns.
+- Seller dashboard.
+- Platform commissions.
+- Supplier verification.
+
+Restrict regulated products to legally eligible purchasers.
+
+### 19. CRM AND MARKETING
+
+Implement:
+
+- Lead management.
+- Customer segmentation.
+- Sales pipeline.
+- Appointment conversion.
+- Treatment acceptance tracking.
+- Customer communication.
+- Recall campaigns.
+- Birthday campaigns.
+- Dental care reminders.
+- Customer feedback.
+- Referral programs.
+- Promotion management.
+- Campaign performance.
+
+Require appropriate consent for marketing communications.
+
+Provide unsubscribe and communication preference management.
+
+### 20. MEMBERSHIP AND LOYALTY
+
+Build:
+
+- Membership tiers.
+- Reward points.
+- Vouchers.
+- Family packages.
+- Preventive dental care packages.
+- Referral rewards.
+- Membership benefits.
+- Reward transaction ledger.
+- Expiration rules.
+- Redemption history.
+
+Prevent duplicate rewards and unauthorized balance changes.
+
+Avoid incentives that encourage medically unnecessary treatment.
+
+### 21. HUMAN RESOURCES
+
+Implement:
+
+- Staff profiles.
+- Professional credentials.
+- License expiration tracking.
+- Work schedules.
+- Attendance.
+- Leave requests.
+- Payroll preparation.
+- KPI management.
+- Commission calculations.
+- Staff performance.
+- Training records.
+- Recruitment.
+
+Keep clinical quality indicators separate from commercial performance incentives.
+
+### 22. DENHUB ACADEMY
+
+Build a dental education ecosystem.
+
+Support:
+
+- Online courses.
+- In-person workshops.
+- Training centers.
+- Instructors.
+- Course enrollment.
+- Learning materials.
+- Video lessons.
+- Quizzes.
+- Progress tracking.
+- Certificates of completion.
+- Continuing education records.
+- Course reviews.
+
+Distinguish platform completion certificates from officially accredited professional qualifications.
+
+### 23. DENHUB CAREERS
+
+Build a dental recruitment marketplace.
+
+Support:
+
+- Dentist recruitment.
+- Dental assistants.
+- Laboratory technicians.
+- Clinic administrators.
+- Sales representatives.
+- Candidate profiles.
+- Job postings.
+- Applications.
+- Interview scheduling.
+- Credential verification.
+- Employer dashboards.
+
+### 24. INSURANCE AND PAYMENT PARTNERS
+
+Prepare modules for:
+
+- Insurance partner directory.
+- Policy information.
+- Coverage verification requests.
+- Claim submission workflows.
+- Claim status.
+- Supporting documents.
+- Reconciliation.
+- Payment installment tracking.
+
+Do not automatically approve insurance claims.
+
+Implement configurable approval and verification processes.
+
+### 25. DENHUB AI ASSISTANT
+
+Build a permission-aware AI assistant architecture.
+
+Support:
+
+- Clinic operational summaries.
+- Appointment scheduling assistance.
+- Inventory forecasting.
+- Administrative document drafting.
+- Patient education.
+- Clinical documentation assistance.
+- Business performance insights.
+- Customer service support.
+
+Mandatory safeguards:
+
+- AI must not independently diagnose patients.
+- AI must not prescribe medication.
+- AI must not replace professional dental judgment.
+- Clinical suggestions require authorized clinician review.
+- Clearly label AI-generated content.
+- Do not send identifiable medical records to external AI services without appropriate authorization and safeguards.
+- Provide a disabled or clearly labeled demo mode until a production AI provider is configured.
+
+### 26. BUSINESS INTELLIGENCE
+
+Build role-specific dashboards.
+
+Platform dashboard:
+
+- Active organizations.
+- Active clinics.
+- Appointment volume.
+- Marketplace transaction value.
+- Subscription revenue.
+- Platform adoption.
+
+Clinic dashboard:
+
+- Revenue.
+- Patient volume.
+- New and returning patients.
+- Appointment completion.
+- No-show rate.
+- Dental chair utilization.
+- Treatment acceptance.
+- Outstanding receivables.
+- Inventory consumption.
+- Operating expenses.
+
+Chain dashboard:
+
+- Branch comparison.
+- Consolidated financial performance.
+- Service profitability.
+- Doctor workload.
+- Patient retention.
+- Operational efficiency.
+
+All metrics must have defined calculation methods.
+
+Charts must derive from actual demo or authorized production data.
+
+### 27. MASTER DATA
+
+Create centralized master data management for:
+
+- Countries.
+- Administrative regions.
+- Dental specialties.
+- Dental procedures.
+- Treatment categories.
+- Tooth numbering.
+- Clinical terminology.
+- Dental materials.
+- Equipment.
+- Suppliers.
+- Laboratory services.
+- Payment methods.
+- Tax configuration.
+- Membership tiers.
+- Organization types.
+- User roles.
+- Permissions.
+- Notification templates.
+- Languages.
+- Currencies.
+- Units of measurement.
+
+Implement import/export, validation, duplicate prevention, activation status and change history.
+
+### 28. UI/UX DESIGN SYSTEM
+
+Create a modern, premium healthcare technology interface.
+
+Design direction:
+
+- Deep teal.
+- Medical white.
+- Soft mint.
+- Dark navy typography.
+- Flat colors.
+- No gradients.
+- Minimal shadows.
+- Consistent icons.
+- Compact spacing.
+- High readability.
+- Accessible contrast.
+- Responsive layouts.
+
+Consumer experience must prioritize discovery, trust, booking and service information.
+
+Business workspaces must prioritize operational efficiency.
+
+Desktop:
+
+- Compact navigation.
+- Icon showcase for module groups.
+- Collapsible sidebar.
+- Contextual actions.
+- Global search.
+- Command palette.
+- Workspace switcher.
+- Dense but readable dashboards.
+
+Mobile:
+
+- Bottom navigation.
+- Touch-friendly controls.
+- Responsive tables.
+- Bottom sheets.
+- Quick actions.
+- Mobile-friendly appointment calendar.
+
+Avoid oversized hero sections, excessive whitespace and unnecessary decorative cards.
+
+Create a unified component library.
+
+### 29. MULTILINGUAL SYSTEM
+
+Implement six complete languages:
+
+- Vietnamese – vi.
+- English – en.
+- Simplified Chinese – zh-CN.
+- Japanese – ja.
+- Korean – ko.
+- Spanish – es.
+
+Vietnamese is the source language.
+
+All languages must be internally consistent.
+
+Translate:
+
+- Navigation.
+- Buttons.
+- Forms.
+- Validation messages.
+- Tables.
+- Filters.
+- Dialogs.
+- Notifications.
+- Empty states.
+- Error pages.
+- Dashboards.
+- Public pages.
+- Administration pages.
+- Email templates.
+- Demo content where appropriate.
+
+Do not mix English interface labels into Vietnamese pages.
+
+Use centralized translation dictionaries and automated missing-key checks.
+
+### 30. DATABASE ARCHITECTURE
+
+Create normalized relational schemas for all major domains.
+
+Core entities:
+
+- users
+- profiles
+- organizations
+- organization_members
+- roles
+- permissions
+- branches
+- patients
+- patient_relationships
+- practitioners
+- practitioner_credentials
+- appointments
+- chairs
+- clinical_encounters
+- medical_records
+- dental_charts
+- tooth_observations
+- treatment_plans
+- treatment_items
+- medical_images
+- consents
+- prescriptions
+- invoices
+- payments
+- refunds
+- products
+- inventory_lots
+- stock_movements
+- purchase_orders
+- suppliers
+- equipment
+- maintenance_records
+- lab_orders
+- marketplace_orders
+- memberships
+- loyalty_transactions
+- courses
+- enrollments
+- insurance_claims
+- notifications
+- audit_logs
+- feature_flags
+- system_settings
+
+Implement:
+
+- Foreign keys.
+- Appropriate indexes.
+- Unique constraints.
+- Tenant isolation.
+- Row-level security.
+- Transaction integrity.
+- Record versioning.
+- Audit timestamps.
+- Secure data retention policies.
+
+Provide migration scripts and a database relationship diagram.
+
+### 31. SECURITY AND HEALTH DATA PRIVACY
+
+Implement privacy and security by design.
+
+Mandatory:
+
+- Server-side authorization.
+- Role-based access control.
+- Row-level security.
+- Tenant isolation.
+- Secure authentication.
+- Multi-factor authentication readiness.
+- Session management.
+- Input validation.
+- Rate limiting.
+- CSRF protection where applicable.
+- XSS prevention.
+- Secure file uploads.
+- Private medical storage.
+- Short-lived signed file URLs.
+- Audit logs.
+- Consent management.
+- Data export and deletion request workflows.
+- Backup and restoration procedures.
+- Security incident procedures.
+
+Never log medical records, access tokens or secrets.
+
+Never use real patient information as demo data.
+
+Prepare for applicable Vietnamese personal data protection and healthcare requirements.
+
+Do not claim legal or healthcare regulatory compliance without independent assessment.
+
+### 32. DEMO AND PRODUCTION ENVIRONMENTS
+
+Implement strictly separated environments.
+
+DEMO:
+
+- All implemented modules available for testing.
+- Clearly labeled fictional data.
+- Functional local or isolated demo persistence.
+- Demo account switching.
+- Simulated payment provider.
+- Simulated email delivery.
+- Simulated SMS delivery.
+- Reset demo data function.
+
+PRODUCTION:
+
+- Empty operational data.
+- Required master data only.
+- Real authentication.
+- Verified organization onboarding.
+- Production database.
+- Production payment provider.
+- Production email provider.
+- Private medical storage.
+- No demo credentials.
+- No demo bypass.
+- No simulated successful payments.
+
+Prevent any demo-to-production data contamination.
+
+### 33. DEMO DATA
+
+Generate realistic synthetic data:
+
+- 12 dental organizations.
+- 30 clinic branches.
+- 100 dentist profiles.
+- 500 fictional patients.
+- 1,500 appointments.
+- 300 treatment plans.
+- 500 invoices.
+- 20 dental laboratories.
+- 50 suppliers.
+- 300 marketplace products.
+- 30 courses.
+- 100 job listings.
+- 12 months of consistent financial transactions.
+
+Use deterministic seed scripts.
+
+Ensure relational consistency across appointments, treatment records, invoices and payments.
+
+All people, credentials and clinic profiles must be clearly fictional unless verified.
+
+### 34. EXTERNAL SERVICE INTEGRATIONS
+
+Prepare adapters for:
+
+- Supabase Auth.
+- Supabase PostgreSQL.
+- Supabase Storage.
+- PayOS.
+- SMTP.
+- Resend or equivalent email provider.
+- SMS provider.
+- Map provider.
+- AI provider.
+- DICOM viewer.
+- Electronic invoice provider.
+- Accounting integration.
+- Shipping provider.
+
+Use environment variables.
+
+Create .env.example with descriptive placeholders.
+
+Never hardcode credentials.
+
+Verify payment webhook signatures.
+
+Implement payment idempotency and server-side reconciliation.
+
+Do not block demo deployment because production credentials are missing.
+
+### 35. PLATFORM BUSINESS MODEL
+
+Prepare configurable monetization:
+
+- Free patient accounts.
+- Clinic subscriptions.
+- Professional subscriptions.
+- Multi-branch enterprise subscriptions.
+- Marketplace commissions.
+- Laboratory service fees.
+- Training course commissions.
+- Recruitment packages.
+- Premium verified listings.
+- Optional business analytics packages.
+
+Clearly label sponsored listings.
+
+Do not implement hidden fees.
+
+Do not activate real charges until explicitly configured.
+
+### 36. PERFORMANCE
+
+Optimize:
+
+- Initial page load.
+- Image loading.
+- Route-level code splitting.
+- Server rendering where appropriate.
+- Database queries.
+- Pagination.
+- Search.
+- Cache strategy.
+- Mobile performance.
+- Bundle size.
+- Dashboard rendering.
+
+Avoid caching sensitive patient information in shared public caches.
+
+Implement skeleton loading, useful error states and retry mechanisms.
+
+### 37. QUALITY ASSURANCE
+
+Create automated tests for:
+
+- Authentication.
+- Role permissions.
+- Tenant isolation.
+- Booking conflicts.
+- Patient registration.
+- Clinical record access.
+- Dental chart editing.
+- Treatment plan approval.
+- Invoice calculation.
+- Payment reconciliation.
+- Inventory movements.
+- Laboratory orders.
+- Marketplace checkout.
+- Language switching.
+- Mobile navigation.
+- Production mode restrictions.
+
+Run:
+
+- Dependency installation.
+- Type checking.
+- Linting.
+- Unit tests.
+- Integration tests.
+- End-to-end tests.
+- Production build.
+
+Fix discovered errors before declaring completion.
+
+### 38. VERCEL DEPLOYMENT
+
+Prepare a deployable GitHub repository.
+
+Repository name: DENHUB.
+
+Ensure:
+
+- Correct project structure.
+- Working package scripts.
+- Vercel-compatible build.
+- Environment variable documentation.
+- No hardcoded secrets.
+- No broken routes.
+- No blank pages.
+- No missing imports.
+- No unresolved dependencies.
+- Functional demo deployment.
+
+Do not require paid services for the initial preview.
+
+Do not deploy production medical workflows with demo authentication or simulated storage.
+
+### 39. REQUIRED DOCUMENTATION
+
+Generate:
+
+- README.md
+- ARCHITECTURE.md
+- MODULE_MATRIX.md
+- DATABASE_SCHEMA.md
+- MASTER_DATA.md
+- ROLE_PERMISSION_MATRIX.md
+- DEMO_ACCOUNTS.md
+- SECURITY.md
+- PRIVACY_AND_CONSENT.md
+- INTEGRATION_GUIDE.md
+- DEPLOYMENT_GUIDE.md
+- TEST_REPORT.md
+- PRODUCTION_CHECKLIST.md
+- CHANGELOG.md
+- .env.example
+
+### 40. FINAL ACCEPTANCE CRITERIA
+
+Do not return only a development plan.
+
+Implement the application.
+
+Every module must have an honest implementation status:
+
+- Functional.
+- Partially functional.
+- Requires external configuration.
+- Planned.
+- Disabled for safety.
+
+All visible buttons must perform their advertised actions or be explicitly disabled with an explanation.
+
+Do not fabricate successful integrations or test results.
+
+Prioritize complete end-to-end workflows over superficial feature counts.
+
+Complete the consumer portal, clinic operating system, patient portal, dental chart, treatment workflow, finance, inventory, laboratory, marketplace and administration foundations.
+
+Deliver a stable Vercel-ready demo with realistic synthetic data.
+
+Prepare production configuration for a later one-time setup.
+
+At completion, provide:
+
+1. Implemented module matrix.
+2. Available routes.
+3. Demo account access.
+4. Database and migration status.
+5. Test results.
+6. Known limitations.
+7. External services requiring configuration.
+8. Security readiness report.
+9. Remaining production blockers.
+10. Recommended next development actions.
+
+START IMPLEMENTATION NOW.
+
+PROJECT: DENHUB
+
+VERSION: V1.0
+
+BUILD MODE: FULL ECOSYSTEM FOUNDATION
+
+DEPLOYMENT TARGET: VERCEL
+
+DEVELOPMENT STRATEGY: CODE FIRST – SERVICES LAST – ONE-TIME SETUP – GO LIVE.

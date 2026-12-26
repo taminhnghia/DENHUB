@@ -1,0 +1,6 @@
+{
+  "name": "DENHUB",
+  "description": "Nền tảng hệ sinh thái nha khoa hợp nhất kết nối bệnh nhân, phòng khám, bác sĩ, labo, nhà cung cấp và đào tạo. Connecting Dentistry. Elevating Smiles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
