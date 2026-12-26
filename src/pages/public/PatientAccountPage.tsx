@@ -35,12 +35,15 @@ export const PatientAccountPage: React.FC = () => {
     dataExportRequestedAt,
     requestDataExport,
     sendNotification,
+    submitReview,
     pushToast,
     navigate,
   } = useDenhub();
 
   const [tab, setTab] = useState<'overview' | 'records' | 'plans' | 'billing' | 'family' | 'privacy'>('overview');
   const [corrOpen, setCorrOpen] = useState(false);
+  const [rvRating, setRvRating] = useState(5);
+  const [rvComment, setRvComment] = useState('');
   const [corrSection, setCorrSection] = useState('Thông tin cá nhân / Tiền sử dị ứng');
   const [corrReason, setCorrReason] = useState('');
   const [corrRequests, setCorrRequests] = useState<CorrectionRequestItem[]>(() => {
@@ -206,6 +209,22 @@ export const PatientAccountPage: React.FC = () => {
                 Khuyến nghị tái khám định kỳ 6 tháng/lần để kiểm tra R16 và theo dõi mô nướu quanh Implant R36.
               </p>
             </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!rvComment.trim()) return;
+                submitReview({ targetType: 'branch', targetId: patient.branchId, rating: rvRating, comment: rvComment.trim() });
+                setRvComment('');
+              }}
+              className="bg-white border border-[#D6E2E4] rounded-md p-5 space-y-2.5 text-xs"
+            >
+              <h3 className="text-sm font-semibold text-[#0F2233]">Đánh giá trải nghiệm khám</h3>
+              <select value={rvRating} onChange={(e) => setRvRating(Number(e.target.value))} className="w-full h-8 px-2 border border-[#D6E2E4] rounded bg-[#F7FAFA]">
+                {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} / 5 sao</option>)}
+              </select>
+              <textarea rows={2} value={rvComment} onChange={(e) => setRvComment(e.target.value)} placeholder="Chia sẻ cảm nhận về dịch vụ (chờ kiểm duyệt)..." className="w-full p-2 border border-[#D6E2E4] rounded bg-[#F7FAFA]" />
+              <Button type="submit" size="sm" variant="secondary" className="w-full">Gửi đánh giá</Button>
+            </form>
           </div>
         </div>
       )}

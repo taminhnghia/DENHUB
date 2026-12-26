@@ -1,23 +1,48 @@
 import React, { useMemo, useState } from 'react';
-import { Award, CheckCircle2, Briefcase } from 'lucide-react';
+import { Award, CheckCircle2, Briefcase, PlusCircle } from 'lucide-react';
 import { formatVnd } from '../../i18n/translations';
 import { useDenhub } from '../../services/store';
 import type { CourseItem, JobListing } from '../../types/denhub';
 import { Button, Modal, Pagination, SafeImage, SectionHeading } from '../../components/ui/Primitives';
 
 export const AcademyPage: React.FC = () => {
-  const { courses, enrollCourse, completeCourseQuiz, locale } = useDenhub();
+  const { courses, enrollCourse, completeCourseQuiz, createCourse, activeAccount, envMode, locale } = useDenhub();
   const [format, setFormat] = useState('');
   const [activeCourse, setActiveCourse] = useState<CourseItem | null>(null);
   const [selectedAns, setSelectedAns] = useState<number | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newFormat, setNewFormat] = useState<CourseItem['format']>('online');
+  const [newHours, setNewHours] = useState('8');
+  const [newFee, setNewFee] = useState('1500000');
 
   const filtered = courses.filter((c) => !format || c.format === format);
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    createCourse({
+      title: newTitle.trim(),
+      instructor: activeAccount.name,
+      format: newFormat,
+      hours: Number(newHours) || 6,
+      feeVnd: Number(newFee) || 0,
+      level: 'intermediate',
+    });
+    setNewTitle('');
+    setCreateOpen(false);
+  };
 
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8">
       <SectionHeading
-        title="DENHUB Academy — Đào tạo & hội thảo nha khoa (30 khóa mẫu)"
+        title={`DENHUB Academy — Đào tạo & hội thảo nha khoa (${courses.length} khóa mẫu)`}
         subtitle="Chứng nhận hoàn thành trên nền tảng chỉ ghi nhận tiến độ học tập nội bộ, tách biệt với chứng chỉ hành nghề được cấp phép chính thức."
+        action={
+          <Button size="sm" onClick={() => setCreateOpen(true)} disabled={envMode === 'PRODUCTION'}>
+            <PlusCircle className="w-4 h-4" /> Tạo khóa học
+          </Button>
+        }
       />
 
       <div className="flex flex-wrap gap-2 mb-6">
@@ -105,6 +130,34 @@ export const AcademyPage: React.FC = () => {
             </Button>
           </div>
         )}
+      </Modal>
+
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Tạo khóa học mới (DEMO)">
+        <form onSubmit={handleCreate} className="space-y-3 text-xs">
+          <label className="block text-[#3E5163]">
+            Tên khóa học / hội thảo
+            <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="VD: Phẫu thuật Implant nâng cao K12" className="mt-1 w-full h-9 px-3 border border-[#D6E2E4] rounded-md bg-[#F7FAFA]" />
+          </label>
+          <div className="grid grid-cols-3 gap-2">
+            <label className="block text-[#3E5163]">
+              Hình thức
+              <select value={newFormat} onChange={(e) => setNewFormat(e.target.value as CourseItem['format'])} className="mt-1 w-full h-9 px-2 border border-[#D6E2E4] rounded-md bg-[#F7FAFA]">
+                <option value="online">Trực tuyến</option>
+                <option value="workshop">Workshop</option>
+                <option value="hybrid">Hybrid</option>
+              </select>
+            </label>
+            <label className="block text-[#3E5163]">
+              Số giờ
+              <input type="number" value={newHours} onChange={(e) => setNewHours(e.target.value)} className="mt-1 w-full h-9 px-2 border border-[#D6E2E4] rounded-md bg-[#F7FAFA] font-mono" />
+            </label>
+            <label className="block text-[#3E5163]">
+              Học phí (VND)
+              <input type="number" value={newFee} onChange={(e) => setNewFee(e.target.value)} className="mt-1 w-full h-9 px-2 border border-[#D6E2E4] rounded-md bg-[#F7FAFA] font-mono" />
+            </label>
+          </div>
+          <Button type="submit" className="w-full">Xuất bản khóa học mẫu</Button>
+        </form>
       </Modal>
     </div>
   );

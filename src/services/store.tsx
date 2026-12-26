@@ -19,14 +19,18 @@ import type {
   LabOrder,
   Locale,
   MarketplaceOrder,
+  MarketplaceProduct,
   MedicalRecord,
   MonthlyFinancialPoint,
   NotificationItem,
   Patient,
+  PurchaseOrder,
   ReviewItem,
   RoleId,
+  SupplierRfq,
   ToothObservation,
   TreatmentPlan,
+  CourseItem,
 } from '../types/denhub';
 
 export interface ToastItem {
@@ -74,6 +78,11 @@ interface PersistedOverlay {
   customTransfers: BranchTransfer[];
   transferStatusOverrides: Record<string, BranchTransfer['status']>;
   customDomainEvents: DomainEvent[];
+  customProducts: MarketplaceProduct[];
+  customCourses: CourseItem[];
+  rfqs: SupplierRfq[];
+  purchaseOrders: PurchaseOrder[];
+  customReviews: ReviewItem[];
 }
 
 const STORAGE_KEY = 'denhub_demo_state_v1';
@@ -124,6 +133,42 @@ const defaultOverlay: PersistedOverlay = {
   customTransfers: [],
   transferStatusOverrides: {},
   customDomainEvents: [],
+  customProducts: [],
+  customCourses: [],
+  rfqs: [
+    {
+      id: 'rfq-seed-01',
+      code: 'RFQ-2601',
+      productId: 'mp-001',
+      productName: 'Đèn quang trùng hợp LED · Mẫu 1',
+      supplierId: 'sup-01',
+      supplierName: 'MedDent Supplies Việt Nam (Demo)',
+      quantity: 5,
+      unit: 'máy',
+      quotedUnitPriceVnd: 4200000,
+      status: 'quoted',
+      requester: 'Phạm Minh Tuấn (Demo)',
+      createdAt: '2026-12-23',
+    },
+  ],
+  purchaseOrders: [
+    {
+      id: 'po-seed-01',
+      code: 'PO-2601',
+      rfqId: 'rfq-seed-01',
+      supplierId: 'sup-01',
+      supplierName: 'MedDent Supplies Việt Nam (Demo)',
+      itemName: 'Composite Nano quang trùng hợp · Lô mới',
+      quantity: 20,
+      unit: 'ống',
+      totalVnd: 11600000,
+      paidVnd: 0,
+      status: 'received',
+      branchId: 'br-01',
+      createdAt: '2026-12-20',
+    },
+  ],
+  customReviews: [],
 };
 
 function loadOverlay(): PersistedOverlay {
@@ -215,6 +260,17 @@ interface DenhubContextValue {
   dataExportRequestedAt: string | null;
   requestDataExport: () => void;
   resetDemoData: () => void;
+  // V5.0 SMP05 Full-Feature CRUD (Supply, Academy, Reviews)
+  marketplaceProducts: MarketplaceProduct[];
+  rfqs: SupplierRfq[];
+  purchaseOrders: PurchaseOrder[];
+  createMarketplaceProduct: (input: Omit<MarketplaceProduct, 'id' | 'rating' | 'verifiedSupplier'>) => MarketplaceProduct;
+  createRfq: (input: { productId: string; quantity: number }) => SupplierRfq | null;
+  quoteRfq: (rfqId: string, unitPriceVnd: number) => void;
+  convertRfqToPo: (rfqId: string) => PurchaseOrder | null;
+  advancePurchaseOrder: (poId: string, next: PurchaseOrder['status']) => void;
+  createCourse: (input: { title: string; instructor: string; format: CourseItem['format']; hours: number; feeVnd: number; level: CourseItem['level'] }) => CourseItem;
+  submitReview: (input: { targetType: ReviewItem['targetType']; targetId: string; rating: number; comment: string }) => ReviewItem;
   // Command palette & Toasts
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
@@ -441,13 +497,18 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     );
   }, [baseDataset.labOrders, overlay.customLabOrders, overlay.labStageOverrides]);
 
+  const marketplaceProducts = useMemo(
+    () => [...(overlay.customProducts || []), ...baseDataset.marketplaceProducts],
+    [baseDataset.marketplaceProducts, overlay.customProducts],
+  );
+
   const courses = useMemo(
     () =>
-      baseDataset.courses.map((c) => {
+      [...(overlay.customCourses || []), ...baseDataset.courses].map((c) => {
         const ov = overlay.enrolledCourseIds[c.id];
         return ov ? { ...c, enrolled: true, progressPct: ov.progressPct, completed: ov.completed } : c;
       }),
-    [baseDataset.courses, overlay.enrolledCourseIds],
+    [baseDataset.courses, overlay.customCourses, overlay.enrolledCourseIds],
   );
 
   const jobs = useMemo(
@@ -494,10 +555,10 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const reviews = useMemo(
     () =>
-      baseDataset.reviews.map((rv) =>
+      [...(overlay.customReviews || []), ...baseDataset.reviews].map((rv) =>
         overlay.reviewStatusOverrides?.[rv.id] ? { ...rv, status: overlay.reviewStatusOverrides[rv.id] } : rv,
       ),
-    [baseDataset.reviews, overlay.reviewStatusOverrides],
+    [baseDataset.reviews, overlay.customReviews, overlay.reviewStatusOverrides],
   );
 
   const branchTransfers = useMemo(
@@ -1021,6 +1082,161 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     pushToast('Đã đặt lại toàn bộ dữ liệu mẫu về trạng thái ban đầu.', 'info');
   }, [pushToast]);
 
+  const createMarketplaceProduct = useCallback(
+    (input: Omit<MarketplaceProduct, 'id' | 'rating' | 'verifiedSupplier'>) => {
+      const prod: MarketplaceProduct = {
+        ...input,
+        id: `mp-custom-${Date.now()}`,
+        rating: 5.0,
+        verifiedSupplier: true,
+      };
+      setOverlay((prev) => ({ ...prev, customProducts: [prod, ...(prev.customProducts || [])] }));
+      appendAudit('CREATE_PRODUCT', 'marketplace_product', prod.id, `Đăng sản phẩm ${prod.sku} — ${prod.name}`);
+      pushToast(`Đã đăng sản phẩm mới ${prod.sku}.`, 'ok');
+      return prod;
+    },
+    [appendAudit, pushToast],
+  );
+
+  const createRfq = useCallback(
+    (input: { productId: string; quantity: number }) => {
+      const prod = marketplaceProducts.find((p) => p.id === input.productId);
+      if (!prod) return null;
+      const rfq: SupplierRfq = {
+        id: `rfq-${Date.now()}`,
+        code: `RFQ-${Math.floor(2700 + Math.random() * 7000)}`,
+        productId: prod.id,
+        productName: prod.name,
+        supplierId: prod.supplierId,
+        supplierName: prod.supplierName,
+        quantity: Math.max(1, Math.round(input.quantity)),
+        unit: prod.unit,
+        quotedUnitPriceVnd: prod.wholesalePriceVnd,
+        status: 'requested',
+        requester: activeAccount.name,
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setOverlay((prev) => ({ ...prev, rfqs: [rfq, ...(prev.rfqs || [])] }));
+      appendAudit('CREATE_RFQ', 'supplier_rfq', rfq.id, `Tạo yêu cầu báo giá ${rfq.code} (${rfq.quantity} ${rfq.unit})`);
+      pushToast(`Đã gửi yêu cầu báo giá ${rfq.code}.`, 'ok');
+      return rfq;
+    },
+    [activeAccount.name, appendAudit, marketplaceProducts, pushToast],
+  );
+
+  const quoteRfq = useCallback(
+    (rfqId: string, unitPriceVnd: number) => {
+      setOverlay((prev) => ({
+        ...prev,
+        rfqs: (prev.rfqs || []).map((r) =>
+          r.id === rfqId ? { ...r, quotedUnitPriceVnd: Math.max(1000, Math.round(unitPriceVnd)), status: 'quoted' } : r,
+        ),
+      }));
+      appendAudit('QUOTE_RFQ', 'supplier_rfq', rfqId, `Nhà cung cấp gửi báo giá đơn vị ${unitPriceVnd} đ`);
+      pushToast('Đã cập nhật báo giá từ nhà cung cấp.', 'ok');
+    },
+    [appendAudit, pushToast],
+  );
+
+  const convertRfqToPo = useCallback(
+    (rfqId: string) => {
+      const rfq = (overlay.rfqs || []).find((r) => r.id === rfqId);
+      if (!rfq) return null;
+      const po: PurchaseOrder = {
+        id: `po-${Date.now()}`,
+        code: `PO-${Math.floor(2700 + Math.random() * 7000)}`,
+        rfqId: rfq.id,
+        supplierId: rfq.supplierId,
+        supplierName: rfq.supplierName,
+        itemName: rfq.productName,
+        quantity: rfq.quantity,
+        unit: rfq.unit,
+        totalVnd: rfq.quotedUnitPriceVnd * rfq.quantity,
+        paidVnd: 0,
+        status: 'ordered',
+        branchId: overlay.activeBranchId || 'br-01',
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setOverlay((prev) => ({
+        ...prev,
+        rfqs: (prev.rfqs || []).map((r) => (r.id === rfqId ? { ...r, status: 'converted_to_po' } : r)),
+        purchaseOrders: [po, ...(prev.purchaseOrders || [])],
+      }));
+      appendAudit('CREATE_PO', 'purchase_order', po.id, `Chuyển ${rfq.code} thành đơn mua hàng ${po.code}`);
+      pushToast(`Đã tạo đơn mua hàng ${po.code}.`, 'ok');
+      return po;
+    },
+    [appendAudit, overlay.activeBranchId, overlay.rfqs, pushToast],
+  );
+
+  const advancePurchaseOrder = useCallback(
+    (poId: string, next: PurchaseOrder['status']) => {
+      setOverlay((prev) => ({
+        ...prev,
+        purchaseOrders: (prev.purchaseOrders || []).map((po) =>
+          po.id === poId ? { ...po, status: next, paidVnd: next === 'paid' ? po.totalVnd : po.paidVnd } : po,
+        ),
+      }));
+      appendAudit('UPDATE_PO', 'purchase_order', poId, `Cập nhật đơn mua hàng sang ${next}`);
+      pushToast(next === 'paid' ? 'Đã ghi nhận thanh toán công nợ NCC (mô phỏng).' : 'Đã cập nhật trạng thái đơn mua hàng.', 'ok');
+    },
+    [appendAudit, pushToast],
+  );
+
+  const createCourse = useCallback(
+    (input: { title: string; instructor: string; format: CourseItem['format']; hours: number; feeVnd: number; level: CourseItem['level'] }) => {
+      const course: CourseItem = {
+        id: `crs-custom-${Date.now()}`,
+        slug: `course-custom-${Date.now()}`,
+        title: input.title,
+        instructor: input.instructor,
+        provider: 'DENHUB Academy (Demo)',
+        format: input.format,
+        hours: Math.max(1, input.hours),
+        feeVnd: Math.max(0, input.feeVnd),
+        level: input.level,
+        enrolledCount: 1,
+        progressPct: 0,
+        enrolled: false,
+        completed: false,
+        quizQuestion: {
+          q: 'Nguyên tắc an toàn cốt lõi khi áp dụng kiến thức từ khóa học này là gì?',
+          options: [
+            'Áp dụng máy móc không cần khám lâm sàng',
+            'Tuân thủ chỉ định bác sĩ, kiểm soát nhiễm khuẩn và có đồng thuận bệnh nhân',
+            'Bỏ qua quy trình lưu trữ hồ sơ',
+          ],
+          answerIndex: 1,
+        },
+        accredited: false,
+        image: baseDataset.courses[0]?.image || '/src/assets/images/dental_academy_training_1798281242363.jpg',
+      };
+      setOverlay((prev) => ({ ...prev, customCourses: [course, ...(prev.customCourses || [])] }));
+      appendAudit('CREATE_COURSE', 'course', course.id, `Tạo khóa học mới: ${course.title}`);
+      pushToast(`Đã xuất bản khóa học mẫu "${course.title}".`, 'ok');
+      return course;
+    },
+    [appendAudit, baseDataset.courses, pushToast],
+  );
+
+  const submitReview = useCallback(
+    (input: { targetType: ReviewItem['targetType']; targetId: string; rating: number; comment: string }) => {
+      const rv: ReviewItem = {
+        id: `rv-${Date.now()}`,
+        ...input,
+        authorLabel: 'Bệnh nhân đã xác nhận (Mẫu)',
+        verifiedVisit: true,
+        status: 'pending',
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setOverlay((prev) => ({ ...prev, customReviews: [rv, ...(prev.customReviews || [])] }));
+      appendAudit('SUBMIT_REVIEW', 'review', rv.id, `Gửi đánh giá ${rv.rating}/5 chờ kiểm duyệt`);
+      pushToast('Đã gửi đánh giá (đang chờ kiểm duyệt trước khi hiển thị công khai).', 'ok');
+      return rv;
+    },
+    [appendAudit, pushToast],
+  );
+
   const value: DenhubContextValue = {
     route,
     navigate,
@@ -1096,6 +1312,16 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     dataExportRequestedAt: overlay.dataExportRequestedAt,
     requestDataExport,
     resetDemoData,
+    marketplaceProducts,
+    rfqs: overlay.rfqs || [],
+    purchaseOrders: overlay.purchaseOrders || [],
+    createMarketplaceProduct,
+    createRfq,
+    quoteRfq,
+    convertRfqToPo,
+    advancePurchaseOrder,
+    createCourse,
+    submitReview,
     commandOpen,
     setCommandOpen,
     toasts,

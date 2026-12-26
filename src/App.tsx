@@ -31,6 +31,7 @@ import { GeoAdminPage } from './pages/workspace/GeoAdminPage';
 import { Chain360Page } from './pages/workspace/Chain360Page';
 import { CommunicationsPage } from './pages/workspace/CommunicationsPage';
 import { ClinicalCommandPage } from './pages/workspace/ClinicalCommandPage';
+import { CustomerZeroPage } from './pages/workspace/CustomerZeroPage';
 
 class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; message: string }> {
   constructor(props: { children: React.ReactNode }) {
@@ -117,6 +118,8 @@ const RouterView: React.FC = () => {
         return <Chain360Page />;
       case '/workspace/communications':
         return <CommunicationsPage />;
+      case '/workspace/customer-zero':
+        return <CustomerZeroPage />;
       default:
         return <ClinicOSPage />;
     }

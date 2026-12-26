@@ -255,7 +255,67 @@ export const ORG_SEED_NAMES = [
   'Nha khoa Thiếu Nhi Nụ Cười (Demo)',
   'Bắc Ninh Ceramic Lab Group (Demo)',
   'Việt Dental Academy Network (Demo)',
+  'Phú Mỹ Hưng Dental Care (Demo)',
+  'Thủ Đức Digital Smile (Demo)',
+  'Hoàn Kiếm Dental Clinic (Demo)',
+  'Cầu Giấy Family Dental (Demo)',
+  'Hải Phòng Smile Hub (Demo)',
+  'Nha Trang Coastal Dental (Demo)',
+  'Huế Heritage Dental (Demo)',
+  'Bình Dương Ortho Center (Demo)',
+  'Đồng Nai Implant Studio (Demo)',
+  'Vũng Tàu Dental Care (Demo)',
+  'Quy Nhơn Bright Smile (Demo)',
+  'Buôn Ma Thuột Dental (Demo)',
+  'Đà Lạt Eco Dental (Demo)',
+  'Vinh City Dental Center (Demo)',
+  'Thanh Hóa Smile Group (Demo)',
+  'Nam Định Dental Clinic (Demo)',
+  'Biên Hòa Prosthodontics (Demo)',
+  'Long An Care Dental (Demo)',
 ];
+
+// Expand base 16 dental services to 200 structured catalog entries (SMP05 Section 13)
+const SERVICE_MODIFIERS = [
+  { suffixVi: 'Tiêu chuẩn', suffixEn: 'Standard', mult: 1.0, durAdd: 0 },
+  { suffixVi: 'Chuyên sâu', suffixEn: 'Advanced', mult: 1.18, durAdd: 10 },
+  { suffixVi: 'Công nghệ cao', suffixEn: 'Digital Assisted', mult: 1.32, durAdd: 15 },
+  { suffixVi: 'Gói gia đình', suffixEn: 'Family Care', mult: 0.92, durAdd: 0 },
+  { suffixVi: 'Bảo tồn tối thiểu', suffixEn: 'Minimally Invasive', mult: 1.15, durAdd: 10 },
+  { suffixVi: 'Tái khám định kỳ', suffixEn: 'Recall Visit', mult: 0.65, durAdd: -10 },
+  { suffixVi: 'Tư vấn chuyên khoa', suffixEn: 'Specialist Consult', mult: 0.45, durAdd: -15 },
+  { suffixVi: 'Gói du lịch nha khoa', suffixEn: 'Dental Tourism', mult: 1.25, durAdd: 20 },
+  { suffixVi: 'Hội chẩn đa chuyên khoa', suffixEn: 'Multidisciplinary', mult: 1.1, durAdd: 15 },
+  { suffixVi: 'Ưu tiên đặt sớm', suffixEn: 'Express Slot', mult: 1.08, durAdd: 0 },
+  { suffixVi: 'Theo dõi sau điều trị', suffixEn: 'Post-Op Follow-up', mult: 0.4, durAdd: -15 },
+  { suffixVi: 'Vật liệu cao cấp', suffixEn: 'Premium Material', mult: 1.45, durAdd: 15 },
+];
+
+export const ALL_DENTAL_SERVICES: DentalService[] = (() => {
+  const list: DentalService[] = [...DENTAL_SERVICES];
+  let idx = list.length;
+  while (list.length < 200) {
+    const base = DENTAL_SERVICES[idx % DENTAL_SERVICES.length];
+    const mod = SERVICE_MODIFIERS[Math.floor(idx / DENTAL_SERVICES.length) % SERVICE_MODIFIERS.length];
+    const n = list.length + 1;
+    const min = Math.max(150000, Math.round((base.priceMinVnd * mod.mult) / 50000) * 50000);
+    const max = Math.max(min + 100000, Math.round((base.priceMaxVnd * mod.mult) / 50000) * 50000);
+    list.push({
+      ...base,
+      id: `srv-${String(n).padStart(3, '0')}`,
+      slug: `${base.slug}-opt-${n}`,
+      code: `${base.code.slice(0, 3)}-${String(n).padStart(3, '0')}`,
+      nameVi: `${base.nameVi} — ${mod.suffixVi} (${n})`,
+      nameEn: `${base.nameEn} — ${mod.suffixEn} (${n})`,
+      durationMin: Math.max(20, base.durationMin + mod.durAdd),
+      priceMinVnd: min,
+      priceMaxVnd: max,
+      isFeatured: false,
+    });
+    idx++;
+  }
+  return list;
+})();
 
 export interface DenhubDataset {
   organizations: Organization[];
@@ -294,27 +354,33 @@ export interface DenhubDataset {
 }
 
 export function buildDeterministicDataset(): DenhubDataset {
-  // 12 Dental Organizations
+  // Pure per-call PRNG so repeated seed runs produce identical, idempotent output
+  const localRng = mulberry32(20261226);
+  const localPick = <T,>(arr: T[]): T => arr[Math.floor(localRng() * arr.length)];
+  const localRandInt = (min: number, max: number) => Math.floor(localRng() * (max - min + 1)) + min;
+  const localMakeName = () => `${localPick(LAST_NAMES)} ${localPick(MID_NAMES)} ${localPick(FIRST_NAMES)}`;
+
+  // 30 Dental Organizations (SMP05 Section 13)
   const organizations: Organization[] = ORG_SEED_NAMES.map((name, idx) => ({
     id: `org-${String(idx + 1).padStart(2, '0')}`,
     slug: `org-${idx + 1}`,
     name,
-    type: idx === 4 ? 'hospital' : idx === 10 ? 'laboratory' : idx === 11 ? 'academy' : idx < 4 ? 'chain' : 'clinic',
-    verified: idx < 10,
+    type: idx === 4 ? 'hospital' : idx === 10 ? 'laboratory' : idx === 11 ? 'academy' : idx < 8 ? 'chain' : 'clinic',
+    verified: idx < 24,
     sponsored: idx === 0 || idx === 2,
     isDemo: true,
     city: CITIES[idx % CITIES.length].city,
-    branchCount: idx < 6 ? 3 : 2,
-    subscriptionTier: idx < 4 ? 'enterprise' : idx < 8 ? 'professional' : 'clinic',
-    monthlyFeeVnd: idx < 4 ? 4900000 : idx < 8 ? 2400000 : 990000,
+    branchCount: 2,
+    subscriptionTier: idx < 6 ? 'enterprise' : idx < 16 ? 'professional' : 'clinic',
+    monthlyFeeVnd: idx < 6 ? 4900000 : idx < 16 ? 2400000 : 990000,
     status: 'active',
     createdAt: `2025-${String((idx % 12) + 1).padStart(2, '0')}-10`,
   }));
 
-  // 30 Clinic Branches across Vietnam
+  // 60 Clinic Branches across Vietnam (2 per organization)
   const branches: Branch[] = [];
   const branchImages = [IMG_HERO, IMG_SUITE, IMG_DENTIST, IMG_LAB, IMG_ACADEMY];
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 60; i++) {
     const org = organizations[i % organizations.length];
     const cityObj = CITIES[i % CITIES.length];
     const district = cityObj.districts[i % cityObj.districts.length];
@@ -329,24 +395,24 @@ export function buildDeterministicDataset(): DenhubDataset {
       entityKind: kind,
       city: cityObj.city,
       district,
-      address: `${12 + i * 7} Đường Mẫu ${district}, ${cityObj.city}`,
-      lat: Number((cityObj.lat + (rng() - 0.5) * 0.14).toFixed(5)),
-      lng: Number((cityObj.lng + (rng() - 0.5) * 0.14).toFixed(5)),
+      address: `${12 + i * 5} Đường Mẫu ${district}, ${cityObj.city}`,
+      lat: Number((cityObj.lat + (localRng() - 0.5) * 0.14).toFixed(5)),
+      lng: Number((cityObj.lng + (localRng() - 0.5) * 0.14).toFixed(5)),
       phone: `028 7300 ${String(1000 + i).slice(-4)}`,
       openingHours: kind === 'emergency' ? '00:00 – 23:59 (24/7)' : '08:00 – 20:00',
       open24h: kind === 'emergency',
       specialties: Array.from(new Set(branchSpecs)),
       priceBand: i % 3 === 0 ? '$$$' : i % 2 === 0 ? '$$' : '$',
-      rating: Number((4.3 + rng() * 0.65).toFixed(1)),
-      reviewCount: randInt(48, 620),
-      chairCount: randInt(4, 14),
-      roomCount: randInt(3, 10),
-      verified: i < 24,
+      rating: Number((4.3 + localRng() * 0.65).toFixed(1)),
+      reviewCount: localRandInt(48, 620),
+      chairCount: localRandInt(4, 14),
+      roomCount: localRandInt(3, 10),
+      verified: i < 48,
       sponsored: i === 0 || i === 5,
       image: branchImages[i % branchImages.length],
       isDemo: true,
-      insuranceAccepted: ['Bảo Việt (Demo)', 'PVI Care (Demo)', 'Liberty Health (Demo)'].slice(0, randInt(1, 3)),
-      dentalTourismReady: i < 10,
+      insuranceAccepted: ['Bảo Việt (Demo)', 'PVI Care (Demo)', 'Liberty Health (Demo)'].slice(0, localRandInt(1, 3)),
+      dentalTourismReady: i < 16,
     });
   }
 
@@ -365,11 +431,11 @@ export function buildDeterministicDataset(): DenhubDataset {
     }
   });
 
-  // 100 Dentist Profiles
-  const practitioners: Practitioner[] = Array.from({ length: 100 }, (_, i) => {
+  // 150 Dentist Profiles (SMP05 Section 13)
+  const practitioners: Practitioner[] = Array.from({ length: 150 }, (_, i) => {
     const br = branches[i % branches.length];
     const spec = SPECIALTIES[i % SPECIALTIES.length];
-    const name = i === 0 ? 'BS. CKI Nguyễn Minh Lan (Demo)' : `BS. ${makeName()} (Demo)`;
+    const name = i === 0 ? 'BS. CKI Nguyễn Minh Lan (Demo)' : `BS. ${localMakeName()} (Demo)`;
     return {
       id: `dr-${String(i + 1).padStart(3, '0')}`,
       organizationId: br.organizationId,
@@ -379,42 +445,42 @@ export function buildDeterministicDataset(): DenhubDataset {
       title: i % 4 === 0 ? 'Bác sĩ Chuyên khoa II' : i % 3 === 0 ? 'Bác sĩ Chuyên khoa I' : 'Bác sĩ Răng Hàm Mặt',
       specialty: spec,
       secondarySpecialties: [SPECIALTIES[(i + 3) % SPECIALTIES.length]],
-      yearsExperience: randInt(4, 22),
+      yearsExperience: localRandInt(4, 22),
       languages: i % 3 === 0 ? ['vi', 'en'] : i % 5 === 0 ? ['vi', 'en', 'ja'] : ['vi'],
       licenseCode: `DEMO-CCHN-${String(102400 + i)}`,
-      licenseExpiresAt: i % 15 === 0 ? '2027-01-20' : `202${randInt(7, 9)}-08-15`,
-      consultationFeeVnd: randInt(2, 6) * 100000,
-      rating: Number((4.4 + rng() * 0.55).toFixed(1)),
-      reviewCount: randInt(24, 380),
+      licenseExpiresAt: i % 15 === 0 ? '2027-01-20' : `202${localRandInt(7, 9)}-08-15`,
+      consultationFeeVnd: localRandInt(2, 6) * 100000,
+      rating: Number((4.4 + localRng() * 0.55).toFixed(1)),
+      reviewCount: localRandInt(24, 380),
       image: IMG_DENTIST,
       scheduleDays: ['T2', 'T3', 'T4', 'T5', 'T6', i % 2 === 0 ? 'T7' : 'CN'],
       isDemo: true,
     };
   });
 
-  // 500 Fictional Patients
-  const patients: Patient[] = Array.from({ length: 500 }, (_, i) => {
+  // 1,000 Fictional Patients (SMP05 Section 13)
+  const patients: Patient[] = Array.from({ length: 1000 }, (_, i) => {
     const br = branches[i % branches.length];
     const isMainDemo = i === 0;
-    const allergies = isMainDemo ? ['Penicillin (mẫu)'] : rng() < 0.18 ? [pick(['Lidocaine (mẫu)', 'Latex (mẫu)', 'Penicillin (mẫu)', 'Ibuprofen (mẫu)'])] : [];
+    const allergies = isMainDemo ? ['Penicillin (mẫu)'] : localRng() < 0.18 ? [localPick(['Lidocaine (mẫu)', 'Latex (mẫu)', 'Penicillin (mẫu)', 'Ibuprofen (mẫu)'])] : [];
     return {
       id: `pt-${String(i + 1).padStart(4, '0')}`,
       organizationId: br.organizationId,
       branchId: br.id,
       code: `BN-${String(260001 + i)}`,
-      fullName: isMainDemo ? 'Trần Gia Huy (Mẫu)' : makeName(),
-      dob: `${randInt(1968, 2016)}-${String(randInt(1, 12)).padStart(2, '0')}-${String(randInt(1, 28)).padStart(2, '0')}`,
+      fullName: isMainDemo ? 'Trần Gia Huy (Mẫu)' : localMakeName(),
+      dob: `${localRandInt(1968, 2016)}-${String(localRandInt(1, 12)).padStart(2, '0')}-${String(localRandInt(1, 28)).padStart(2, '0')}`,
       gender: i % 2 === 0 ? 'M' : 'F',
-      phone: `09${String(randInt(10000000, 99999999))}`,
+      phone: `09${String(localRandInt(10000000, 99999999))}`,
       email: `benhnhan.${i + 1}@demo.denhub.local`,
       city: br.city,
       allergies,
-      medicalHistory: isMainDemo ? ['Tăng huyết áp nhẹ kiểm soát tốt'] : rng() < 0.2 ? [pick(['Tiểu đường type 2', 'Huyết áp cao', 'Viêm xoang mạn'])] : [],
-      membershipTier: isMainDemo ? 'family' : pick(['standard', 'standard', 'silver', 'gold', 'family']),
-      rewardPoints: isMainDemo ? 2450 : randInt(0, 4800),
-      marketingConsent: rng() < 0.72,
+      medicalHistory: isMainDemo ? ['Tăng huyết áp nhẹ kiểm soát tốt'] : localRng() < 0.2 ? [localPick(['Tiểu đường type 2', 'Huyết áp cao', 'Viêm xoang mạn'])] : [],
+      membershipTier: isMainDemo ? 'family' : localPick(['standard', 'standard', 'silver', 'gold', 'family']),
+      rewardPoints: isMainDemo ? 2450 : localRandInt(0, 4800),
+      marketingConsent: localRng() < 0.72,
       photoPublicConsent: false,
-      outstandingBalanceVnd: isMainDemo ? 1500000 : rng() < 0.22 ? randInt(5, 45) * 100000 : 0,
+      outstandingBalanceVnd: isMainDemo ? 1500000 : localRng() < 0.22 ? localRandInt(5, 45) * 100000 : 0,
       relationships: isMainDemo
         ? [
             { id: 'rel-1', patientId: 'pt-0001', relatedName: 'Trần Minh Châu (Con gái - Mẫu)', relation: 'child', accessGranted: true, grantedAt: '2026-03-12' },
@@ -422,24 +488,24 @@ export function buildDeterministicDataset(): DenhubDataset {
           ]
         : [],
       isDemo: true,
-      lastVisit: `2026-${String(randInt(1, 12)).padStart(2, '0')}-${String(randInt(1, 25)).padStart(2, '0')}`,
+      lastVisit: `2026-${String(localRandInt(1, 12)).padStart(2, '0')}-${String(localRandInt(1, 25)).padStart(2, '0')}`,
     };
   });
 
-  // 1,500 Appointments (consistent relational links)
+  // 2,000 Appointments (consistent relational links — SMP05 Section 13)
   const statuses: Appointment['status'][] = ['scheduled', 'confirmed', 'checked_in', 'in_chair', 'completed', 'completed', 'completed', 'cancelled', 'no_show'];
   const slots = ['08:30', '09:30', '10:30', '13:30', '14:30', '15:30', '16:30', '18:00'];
-  const appointments: Appointment[] = Array.from({ length: 1500 }, (_, i) => {
+  const appointments: Appointment[] = Array.from({ length: 2000 }, (_, i) => {
     const pt = patients[i % patients.length];
     const br = branches.find((b) => b.id === pt.branchId) || branches[0];
     const dr = practitioners[i % practitioners.length];
     const brChairs = chairs.filter((c) => c.branchId === br.id);
     const ch = brChairs[i % brChairs.length] || chairs[0];
-    const srv = DENTAL_SERVICES[i % DENTAL_SERVICES.length];
+    const srv = ALL_DENTAL_SERVICES[i % DENTAL_SERVICES.length];
     const dayOffset = (i % 60) - 35;
     const baseDate = new Date(2026, 11, 26 + dayOffset);
     const date = `${baseDate.getFullYear()}-${String(baseDate.getMonth() + 1).padStart(2, '0')}-${String(baseDate.getDate()).padStart(2, '0')}`;
-    const isToday = i < 14;
+    const isToday = i < 18;
     return {
       id: `apt-${String(i + 1).padStart(4, '0')}`,
       organizationId: br.organizationId,
@@ -452,7 +518,7 @@ export function buildDeterministicDataset(): DenhubDataset {
       startTime: slots[i % slots.length],
       durationMin: srv.durationMin,
       status: isToday ? (['confirmed', 'checked_in', 'in_chair', 'scheduled', 'completed'][i % 5] as Appointment['status']) : statuses[i % statuses.length],
-      source: pick(['consumer_portal', 'reception', 'phone', 'followup']),
+      source: localPick(['consumer_portal', 'reception', 'phone', 'followup']),
       notes: i % 3 === 0 ? 'Bệnh nhân yêu cầu tái khám đúng bác sĩ phụ trách.' : 'Khám theo lịch đặt trước.',
       createdAt: date,
     };
@@ -515,8 +581,8 @@ export function buildDeterministicDataset(): DenhubDataset {
     },
   ];
 
-  // 300 Treatment Plans
-  const treatmentPlans: TreatmentPlan[] = Array.from({ length: 300 }, (_, i) => {
+  // 500 Treatment Plans (SMP05 Section 13)
+  const treatmentPlans: TreatmentPlan[] = Array.from({ length: 500 }, (_, i) => {
     const pt = patients[i % patients.length];
     const br = branches.find((b) => b.id === pt.branchId) || branches[0];
     const dr = practitioners[i % practitioners.length];
@@ -530,8 +596,8 @@ export function buildDeterministicDataset(): DenhubDataset {
       practitionerId: dr.id,
       title: i === 0 ? 'Phác đồ phục hồi & dự phòng hàm phải (Mẫu)' : `Kế hoạch ${srv1.nameVi} #${i + 1}`,
       version: i === 0 ? 2 : 1,
-      status: i === 0 ? 'presented' : pick(['draft', 'presented', 'approved', 'in_progress', 'completed']),
-      consentSigned: i !== 0 && rng() > 0.35,
+      status: i === 0 ? 'presented' : localPick(['draft', 'presented', 'approved', 'in_progress', 'completed']),
+      consentSigned: i !== 0 && localRng() > 0.35,
       consentSignedAt: i !== 0 ? '2026-12-02' : undefined,
       depositRequiredVnd: Math.round((srv1.priceMinVnd * 0.3) / 100000) * 100000,
       installmentMonths: i % 3 === 0 ? 12 : 0,
@@ -539,7 +605,7 @@ export function buildDeterministicDataset(): DenhubDataset {
         { id: `ti-${i}-1`, toothNumber: 16, serviceId: srv1.id, title: srv1.nameVi, stage: 1, optionGroup: 'standard', unitPriceVnd: srv1.priceMinVnd, discountVnd: 0, status: i === 0 ? 'proposed' : 'approved' },
         { id: `ti-${i}-2`, toothNumber: 47, serviceId: srv2.id, title: srv2.nameVi, stage: 2, optionGroup: 'premium', unitPriceVnd: srv2.priceMinVnd, discountVnd: Math.round(srv2.priceMinVnd * 0.05), status: 'proposed' },
       ],
-      createdAt: `2026-${String(randInt(1, 12)).padStart(2, '0')}-${String(randInt(1, 26)).padStart(2, '0')}`,
+      createdAt: `2026-${String(localRandInt(1, 12)).padStart(2, '0')}-${String(localRandInt(1, 26)).padStart(2, '0')}`,
     };
   });
 
@@ -550,8 +616,8 @@ export function buildDeterministicDataset(): DenhubDataset {
     { id: 'img-03', patientId: 'pt-0001', kind: 'after', title: 'Ảnh trong miệng — Sau phục hình (Mẫu)', capturedAt: '2026-11-28', modality: 'Intraoral Photo', consentForSharing: false, annotations: ['Khớp cắn hài hòa'], imageRef: IMG_HERO },
   ];
 
-  // 500 Invoices + 12-month financial series derived deterministically
-  const invoices: Invoice[] = Array.from({ length: 500 }, (_, i) => {
+  // 600 Invoices + 12-month financial series derived deterministically
+  const invoices: Invoice[] = Array.from({ length: 600 }, (_, i) => {
     const pt = patients[i % patients.length];
     const br = branches.find((b) => b.id === pt.branchId) || branches[0];
     const dr = practitioners[i % practitioners.length];
@@ -560,7 +626,7 @@ export function buildDeterministicDataset(): DenhubDataset {
     const subtotal = srv.priceMinVnd;
     const discount = i % 5 === 0 ? Math.round(subtotal * 0.1) : 0;
     const total = subtotal - discount;
-    const status: Invoice['status'] = i === 0 ? 'partial' : pick(['paid', 'paid', 'paid', 'partial', 'unpaid', 'refunded']);
+    const status: Invoice['status'] = i === 0 ? 'partial' : localPick(['paid', 'paid', 'paid', 'partial', 'unpaid', 'refunded']);
     const paid = status === 'paid' ? total : status === 'partial' ? Math.round(total * 0.5) : 0;
     return {
       id: `inv-${String(i + 1).padStart(4, '0')}`,
@@ -570,15 +636,15 @@ export function buildDeterministicDataset(): DenhubDataset {
       patientId: pt.id,
       practitionerId: dr.id,
       serviceId: srv.id,
-      treatmentPlanId: i < 300 ? treatmentPlans[i].id : undefined,
-      issueDate: `2026-${String(month).padStart(2, '0')}-${String(randInt(1, 26)).padStart(2, '0')}`,
+      treatmentPlanId: i < 500 ? treatmentPlans[i].id : undefined,
+      issueDate: `2026-${String(month).padStart(2, '0')}-${String(localRandInt(1, 26)).padStart(2, '0')}`,
       subtotalVnd: subtotal,
       discountVnd: discount,
       taxVnd: 0,
       totalVnd: total,
       paidVnd: paid,
       status,
-      paymentMethod: pick(['cash', 'bank_transfer', 'card', 'payos_sim', 'installment']),
+      paymentMethod: localPick(['cash', 'bank_transfer', 'card', 'payos_sim', 'installment']),
       immutableRef: `SHA256-DEMO-${String(100000 + i)}`,
     };
   });
@@ -594,30 +660,30 @@ export function buildDeterministicDataset(): DenhubDataset {
       revenueVnd: revenue,
       expenseVnd: expense,
       profitVnd: revenue - expense,
-      appointmentsCount: 105 + mIdx * 7 + (mIdx % 2) * 9,
-      newPatients: 32 + mIdx * 2,
+      appointmentsCount: appointments.filter((a) => a.date.startsWith(`2026-${mStr}`)).length,
+      newPatients: 65 + mIdx * 4,
     };
   });
 
-  // 20 Dental Laboratories
+  // 20 Dental Laboratories (SMP05 Section 13)
   const labs = Array.from({ length: 20 }, (_, i) => ({
     id: `lab-${String(i + 1).padStart(2, '0')}`,
     name: i === 0 ? 'DENHUB Precision Lab HCM (Demo)' : `Labo Nha khoa Mẫu ${i + 1} (Demo)`,
     city: CITIES[i % CITIES.length].city,
-    specialties: ['Zirconia CAD/CAM', 'Emax Veneer', 'Implant Abutment', 'Aligner'].slice(0, randInt(2, 4)),
+    specialties: ['Zirconia CAD/CAM', 'Emax Veneer', 'Implant Abutment', 'Aligner'].slice(0, localRandInt(2, 4)),
     isDemo: true as const,
   }));
 
-  // 50 Suppliers
-  const suppliers = Array.from({ length: 50 }, (_, i) => ({
+  // 30 Suppliers (SMP05 Section 13)
+  const suppliers = Array.from({ length: 30 }, (_, i) => ({
     id: `sup-${String(i + 1).padStart(2, '0')}`,
     name: i === 0 ? 'MedDent Supplies Việt Nam (Demo)' : `Nhà cung cấp Vật tư Mẫu ${i + 1} (Demo)`,
     city: CITIES[i % CITIES.length].city,
-    verified: i < 38,
+    verified: i < 24,
     isDemo: true as const,
   }));
 
-  // Inventory lots with FEFO expiry dates
+  // Inventory lots with FEFO expiry dates (expanded across branches/warehouses)
   const inventoryLots: InventoryLot[] = [
     { id: 'lot-01', organizationId: 'org-01', branchId: 'br-01', sku: 'MAT-COMP-A2', name: 'Composite Nano A2 (4g)', category: 'material', warehouse: 'Kho trung tâm Q1', lotNumber: 'LN26A2-09', expiryDate: '2027-01-25', quantity: 14, minLevel: 10, unit: 'ống', unitCostVnd: 580000, supplierId: 'sup-01', recalled: false },
     { id: 'lot-02', organizationId: 'org-01', branchId: 'br-01', sku: 'MAT-COMP-A2', name: 'Composite Nano A2 (4g)', category: 'material', warehouse: 'Kho trung tâm Q1', lotNumber: 'LN26A2-18', expiryDate: '2028-04-12', quantity: 40, minLevel: 10, unit: 'ống', unitCostVnd: 590000, supplierId: 'sup-01', recalled: false },
@@ -625,6 +691,12 @@ export function buildDeterministicDataset(): DenhubDataset {
     { id: 'lot-04', organizationId: 'org-01', branchId: 'br-01', sku: 'CON-GLOVE-S', name: 'Găng tay Nitrile y tế size S', category: 'consumable', warehouse: 'Kho trung tâm Q1', lotNumber: 'GL-2603-A', expiryDate: '2027-03-10', quantity: 22, minLevel: 30, unit: 'hộp', unitCostVnd: 95000, supplierId: 'sup-03', recalled: false },
     { id: 'lot-05', organizationId: 'org-01', branchId: 'br-01', sku: 'ANE-ARTI-4', name: 'Thuốc tê Articaine 4% (mẫu)', category: 'medicine', warehouse: 'Tủ thuốc Q1', lotNumber: 'AR-2511-R', expiryDate: '2027-02-05', quantity: 9, minLevel: 15, unit: 'vỉ', unitCostVnd: 320000, supplierId: 'sup-01', recalled: true },
     { id: 'lot-06', organizationId: 'org-01', branchId: 'br-01', sku: 'INS-BUR-DIA', name: 'Mũi khoan kim cương chuẩn bị cùi', category: 'instrument', warehouse: 'Kho vô trùng Q1', lotNumber: 'BD-2608', expiryDate: '2030-12-31', quantity: 35, minLevel: 12, unit: 'cây', unitCostVnd: 110000, supplierId: 'sup-04', recalled: false },
+    { id: 'lot-07', organizationId: 'org-01', branchId: 'br-01', sku: 'MAT-BOND-8G', name: 'Keo dán men ngà thế hệ 8', category: 'material', warehouse: 'Kho trung tâm Q1', lotNumber: 'BD8-2605', expiryDate: '2027-07-18', quantity: 11, minLevel: 12, unit: 'lọ', unitCostVnd: 890000, supplierId: 'sup-05', recalled: false },
+    { id: 'lot-08', organizationId: 'org-01', branchId: 'br-02', sku: 'CON-MASK-4L', name: 'Khẩu trang y tế 4 lớp', category: 'consumable', warehouse: 'Kho chi nhánh Q3', lotNumber: 'MK-2611', expiryDate: '2028-02-28', quantity: 80, minLevel: 40, unit: 'hộp', unitCostVnd: 45000, supplierId: 'sup-06', recalled: false },
+    { id: 'lot-09', organizationId: 'org-01', branchId: 'br-01', sku: 'MAT-SIL-PUT', name: 'Cao su lấy dấu Silicone Putty', category: 'material', warehouse: 'Kho trung tâm Q1', lotNumber: 'SL-2604', expiryDate: '2027-09-12', quantity: 18, minLevel: 10, unit: 'bộ', unitCostVnd: 740000, supplierId: 'sup-02', recalled: false },
+    { id: 'lot-10', organizationId: 'org-01', branchId: 'br-01', sku: 'INS-FILE-PRO', name: 'Trâm máy nội nha NiTi', category: 'instrument', warehouse: 'Tủ nội nha Q1', lotNumber: 'NT-2607', expiryDate: '2029-11-30', quantity: 24, minLevel: 15, unit: 'vỉ', unitCostVnd: 460000, supplierId: 'sup-07', recalled: false },
+    { id: 'lot-11', organizationId: 'org-01', branchId: 'br-01', sku: 'CON-FLUO-V', name: 'Vecni Fluor ngừa sâu răng trẻ em', category: 'consumable', warehouse: 'Phòng nhi Q1', lotNumber: 'FL-2602', expiryDate: '2027-05-05', quantity: 7, minLevel: 12, unit: 'hộp', unitCostVnd: 380000, supplierId: 'sup-08', recalled: false },
+    { id: 'lot-12', organizationId: 'org-01', branchId: 'br-01', sku: 'MAT-CEM-RES', name: 'Xi măng gắn sứ Resin tự dán', category: 'material', warehouse: 'Kho phục hình Q1', lotNumber: 'CR-2609', expiryDate: '2028-08-20', quantity: 16, minLevel: 8, unit: 'ống', unitCostVnd: 1120000, supplierId: 'sup-01', recalled: false },
   ];
 
   const stockMovements: StockMovement[] = [
@@ -648,7 +720,7 @@ export function buildDeterministicDataset(): DenhubDataset {
     { id: 'lo-04', code: 'LAB-2604', organizationId: 'org-01', branchId: 'br-01', labId: 'lab-01', patientCode: 'BN-260028', dentistName: 'BS. CKI Nguyễn Minh Lan', teeth: [46], restorationType: 'Mão Zirconia', material: 'Full Zirconia', shade: 'A2', stage: 'received', technician: 'Chờ phân công', dueDate: '2027-01-03', priceVnd: 1500000, warrantyMonths: 60, notes: 'Mới nhận mẫu quét STL.' },
   ];
 
-  // 300 Marketplace Products
+  // 500 Marketplace Products / Supplies (SMP05 Section 13)
   const mpCats: MarketplaceProduct['category'][] = ['equipment', 'materials', 'instruments', 'consumables', 'lab_service', 'oral_care', 'furniture', 'tech', 'training'];
   const mpNames: Record<MarketplaceProduct['category'], string[]> = {
     equipment: ['Đèn quang trùng hợp LED', 'Máy định vị chóp nội nha', 'Nồi hấp tiệt trùng Class B', 'Máy cạo vôi siêu âm'],
@@ -661,11 +733,11 @@ export function buildDeterministicDataset(): DenhubDataset {
     tech: ['Gói phần mềm quản lý lịch hẹn', 'Mô-đun chữ ký số phòng khám', 'Dịch vụ sao lưu dữ liệu'],
     training: ['Bộ giáo cụ mô hình hàm cấy ghép', 'Khóa workshop chỉnh nha thực hành'],
   };
-  const marketplaceProducts: MarketplaceProduct[] = Array.from({ length: 300 }, (_, i) => {
+  const marketplaceProducts: MarketplaceProduct[] = Array.from({ length: 500 }, (_, i) => {
     const cat = mpCats[i % mpCats.length];
     const sup = suppliers[i % suppliers.length];
     const baseName = mpNames[cat][i % mpNames[cat].length];
-    const retail = cat === 'equipment' || cat === 'furniture' ? randInt(45, 280) * 100000 : randInt(2, 45) * 100000;
+    const retail = cat === 'equipment' || cat === 'furniture' ? localRandInt(45, 280) * 100000 : localRandInt(2, 45) * 100000;
     return {
       id: `mp-${String(i + 1).padStart(3, '0')}`,
       supplierId: sup.id,
@@ -677,15 +749,15 @@ export function buildDeterministicDataset(): DenhubDataset {
       b2bPriceVnd: Math.round(retail * 0.88),
       wholesaleMinQty: 10,
       wholesalePriceVnd: Math.round(retail * 0.78),
-      stock: randInt(5, 180),
+      stock: localRandInt(5, 180),
       regulated: cat === 'equipment' || cat === 'materials' || cat === 'instruments',
       verifiedSupplier: sup.verified,
-      rating: Number((4.2 + rng() * 0.75).toFixed(1)),
+      rating: Number((4.2 + localRng() * 0.75).toFixed(1)),
       unit: cat === 'consumables' ? 'hộp' : cat === 'equipment' ? 'máy' : 'bộ',
     };
   });
 
-  // 30 Academy Courses
+  // 50 Academy Courses (SMP05 Section 13)
   const courseTopics = [
     'Phục hình sứ tối thiểu xâm lấn',
     'Chẩn đoán hình ảnh CBCT ứng dụng',
@@ -694,17 +766,17 @@ export function buildDeterministicDataset(): DenhubDataset {
     'Nội nha vi phẫu an toàn',
     'Giao tiếp & lập kế hoạch điều trị minh bạch',
   ];
-  const courses: CourseItem[] = Array.from({ length: 30 }, (_, i) => ({
+  const courses: CourseItem[] = Array.from({ length: 50 }, (_, i) => ({
     id: `crs-${String(i + 1).padStart(2, '0')}`,
     slug: `course-${i + 1}`,
     title: `${courseTopics[i % courseTopics.length]} — Khóa ${Math.floor(i / 6) + 1}`,
-    instructor: practitioners[i % 20].name,
+    instructor: practitioners[i % 25].name,
     provider: i % 2 === 0 ? 'Việt Dental Academy (Demo)' : 'DENHUB Education Hub (Demo)',
-    format: pick(['online', 'workshop', 'hybrid']),
-    hours: randInt(4, 24),
-    feeVnd: i % 4 === 0 ? 0 : randInt(8, 65) * 100000,
-    level: pick(['foundation', 'intermediate', 'advanced']),
-    enrolledCount: randInt(32, 480),
+    format: localPick(['online', 'workshop', 'hybrid']),
+    hours: localRandInt(4, 24),
+    feeVnd: i % 4 === 0 ? 0 : localRandInt(8, 65) * 100000,
+    level: localPick(['foundation', 'intermediate', 'advanced']),
+    enrolledCount: localRandInt(32, 480),
     progressPct: i === 0 ? 60 : 0,
     enrolled: i === 0,
     completed: false,
@@ -836,7 +908,7 @@ export function buildDeterministicDataset(): DenhubDataset {
     organizations,
     branches,
     practitioners,
-    services: DENTAL_SERVICES,
+    services: ALL_DENTAL_SERVICES,
     patients,
     chairs,
     appointments,

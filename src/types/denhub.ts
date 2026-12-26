@@ -619,3 +619,35 @@ export interface BranchTransfer {
   status: 'requested' | 'in_transit' | 'received';
   createdAt: string;
 }
+
+export interface SupplierRfq {
+  id: string;
+  code: string;
+  productId: string;
+  productName: string;
+  supplierId: string;
+  supplierName: string;
+  quantity: number;
+  unit: string;
+  quotedUnitPriceVnd: number;
+  status: 'requested' | 'quoted' | 'converted_to_po';
+  requester: string;
+  createdAt: string;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  code: string;
+  rfqId?: string;
+  supplierId: string;
+  supplierName: string;
+  itemName: string;
+  quantity: number;
+  unit: string;
+  totalVnd: number;
+  paidVnd: number;
+  status: 'ordered' | 'in_transit' | 'received' | 'paid';
+  branchId: string;
+  createdAt: string;
+}
+

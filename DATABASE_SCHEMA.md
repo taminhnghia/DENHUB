@@ -1,24 +1,28 @@
-# DENHUB Database Schema Overview
+# DENHUB Database Schema Overview (V5.0.0-BETA)
 
-Migration file: `supabase/migrations/001_denhub_schema.sql`
+SQL migrations prepared in `supabase/migrations/`:
+1. `001_denhub_schema.sql` — Core multi-tenant tables, booking exclusion constraints, non-negative stock checks, RLS baseline.
+2. `002_denhub_geo_postgis.sql` — PostGIS spatial columns & indexes for Smart Map GEO 360 discovery.
+3. `003_denhub_v2_workflows.sql` — Extended appointment statuses (11 states), 10-stage Lab workflow, communications, reviews moderation.
+4. `004_denhub_v3_clinical_tools.sql` — Periodontal charts, granular consent records, non-destructive correction requests, SaaS plan tiers.
 
 ```text
-organizations 1──* branches 1──* chairs
+organizations (30 demo) 1──* branches (60 demo) 1──* chairs
 organizations 1──* organization_members *──1 users 1──1 profiles
-organization_members *──1 roles *──* permissions
-organizations 1──* patients 1──* patient_relationships
-patients 1──* appointments *──1 practitioners (EXCLUDE overlap on chair & practitioner)
-patients 1──* clinical_encounters 1──* medical_records (parent_record_id amendment chain)
-patients 1──* dental_charts 1──* tooth_observations
-patients 1──* treatment_plans 1──* treatment_items
-patients 1──* medical_images (private bucket storage_path)
-patients 1──* consents
-patients 1──* invoices 1──* payments 1──* refunds
-organizations 1──* inventory_lots (CHECK quantity >= 0) 1──* stock_movements
+organization_members *──1 roles (25) *──* permissions
+organizations 1──* patients (1,000 demo) 1──* patient_relationships
+patients 1──* appointments (2,000 demo) *──1 practitioners (150 demo; EXCLUDE overlap on chair & practitioner)
+patients 1──* clinical_encounters 1──* medical_records (immutable signed versions; parent_record_id amendment chain)
+patients 1──* dental_charts 1──* tooth_observations | periodontal_charts
+patients 1──* treatment_plans (500 demo) 1──* treatment_items *──1 dental_services (200 demo)
+patients 1──* medical_images (private storage_path) | consents | correction_requests
+patients 1──* invoices (600 demo) 1──* payments (idempotency_key) 1──* refunds
+organizations 1──* inventory_lots (12 FEFO lots demo; CHECK quantity >= 0) 1──* stock_movements
+suppliers (30 demo) 1──* marketplace_products (500 demo) 1──* rfqs 1──* purchase_orders (AP)
 branches 1──* equipment 1──* maintenance_records
-organizations 1──* lab_orders (patient_code only — minimal PII)
-organizations 1──* insurance_claims (manual review only)
-audit_logs | feature_flags | system_settings | notifications
+labs (20 demo) 1──* lab_orders (patient_code BN-* only — zero PII)
+academy_courses (50 demo; accredited=false by default)
+audit_logs | feature_flags | system_settings | notifications | reviews (moderation queue)
 ```
 
-Row-Level Security (RLS) is enabled on all tenant-scoped clinical and financial tables.
+**Deployment status**: Migrations are versioned in source control and **not yet applied** to a live Supabase PostgreSQL instance. RFQ/PO tables are currently modeled in client state (`src/types/denhub.ts` — `SupplierRfq`, `PurchaseOrder`) and should be added in a subsequent `005_denhub_v5_supply_ap.sql` migration when provisioning Postgres.

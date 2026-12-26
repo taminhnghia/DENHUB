@@ -1,27 +1,26 @@
 # Changelog
 
+## V5.0.0-BETA — 2026-12-26 (DENHUB 360 — Full Feature Build & Customer Zero)
+- **Master Data Scaled to SMP05 Targets**: Pure deterministic `buildDeterministicDataset()` now generates 30 organizations, 60 branches, 150 practitioners, 1,000 synthetic patients, 2,000 linked appointments, 500 treatment plans, 600 invoices, 200 dental services, 500 marketplace/supply products, 30 suppliers, 20 labs, and 50 academy courses (in-memory, idempotent).
+- **Full End-to-End CRUD Workflows (DEMO mode)**:
+  - **Supply & Marketplace (`/marketplace`)**: Create products, submit RFQs, quote RFQs, convert RFQ → PO, advance PO lifecycle (`ordered → shipped → received → paid`), feeding AP payables directly into Finance.
+  - **Academy (`/academy`)**: Create new courses (`accredited: false` enforced by default) alongside live course count and enrollment.
+  - **Patient Care (`/account`)**: Submit experience reviews directly into the Admin moderation queue (`pending`).
+- **Finance BI Upgrade (`/workspace/finance`)**: Added live KPIs for Supplier Payables (AP), Labo costs, Chair utilization, Appointment completion rate, Repeat patient rate, plus dynamic **Top revenue by branch** and **Top revenue by doctor** tables.
+- **12-Pillar Ecosystem & Customer Zero Console (`/workspace/customer-zero`)**: Interactive overview of all 12 unified pillars, live state smoke checks for journeys **A–E**, and real-time SMP05 master data parity table. Wired into `WorkspaceShell`, `WorkspaceLauncher`, and `CommandPalette`.
+- **Automated Test Suite (`tests/denhub.test.ts`, `npm test`)**: Added 12 `node:assert/strict` unit/integration tests covering seed idempotency, exact SMP05 counts, relational integrity across 2,000 appointments, RBAC, tenant isolation, zero-PII Lab masking, notification redaction, integer VND math, idempotency keys, booking conflicts (`hasSlotConflict`), and Academy non-accreditation compliance.
+- **Cleanup**: Deleted unused duplicate `/src/pages/public/MapPage.tsx` (routing uses `SmartMapPage.tsx`); synced `ROUTE_FEATURE_REGISTRY` and migration refs (`001–004`) in `src/services/adapters.ts`.
+- **Release Documentation**: Updated `.env.example`, `README.md`, `CHANGELOG.md`, `ARCHITECTURE.md`, `DEMO_ACCOUNTS.md`, `DATABASE_SCHEMA.md`, `DEPLOYMENT_GUIDE.md`, `TEST_REPORT.md`; added `FEATURE_MATRIX.md`, `SECURITY_REPORT.md`, `CUSTOMER_ZERO_REPORT.md`, `GO_LIVE_CHECKLIST.md`.
+
 ## V3.0.0 — 2026-12-26 (Premium Experience, Clinical Excellence & Go-Live Gate)
-- **Design System & SEO**: Added `DESIGN_SYSTEM.md`, centralized radius/focus/sticky-header tokens in `src/index.css`, and added canonical/OG URLs for `https://denhub-iota.vercel.app` in `index.html`.
-- **Smart Tools Hub (`/tools`)**: Implemented 20 functional non-diagnostic tools (`DT01`–`DT20`) across Consumer, Clinical, and Business categories linked to live dataset records and local persistence (`denhub_dt05_journal_v1`).
-- **Clinical Excellence**:
-  - Added 3-panel **Clinical Command Center** (`/workspace/clinical-command`) with sticky Save Draft / Sign / Amend / Follow-up bar.
-  - Upgraded **Odontogram** (`/workspace/odontogram`) with Undo/Redo draft stack, read-only lock guard on historical `v1`, and clinician-entered **Periodontal Chart (Perio)** (`denhub_perio_chart_v1`).
-  - Upgraded **Imaging** with zoom (`80–200%`), `90°` rotation, manual DSD guide grid, and STL viewer adapter notice.
-  - Expanded **Specialties** to 5 hubs (Orthodontics, Implant, Prosthodontics, Endodontics, Pediatric with guardian auth note).
-- **Operations & Governance**:
-  - Upgraded **Lab Workspace** with 10-stage horizontal **Kanban** board + table toggle (zero patient PII).
-  - Added **Privacy-Masked Waiting Room Queue Display** (`#`, initials, time, status) in `ClinicOSPage`.
-  - Added unaudited **Service Contribution Estimate** table in `FinancePage`.
-  - Added **Saved Clinics**, **Recently Viewed Clinics**, and **Smart Tools** shortcut on `HomePage`.
-  - Added non-destructive **Record Correction Request** modal and **Granular Consent Controls** in `PatientAccountPage`.
-  - Added **9-tier SaaS Plan Configuration** and honest **Production Readiness Gate** in `AdminPlatformPage`.
-  - Added `supabase/migrations/004_denhub_v3_clinical_tools.sql` and `CLINICAL_WORKFLOWS.md`.
+- Added `DESIGN_SYSTEM.md`, centralized radius/focus/sticky-header tokens, canonical/OG URLs.
+- Added Smart Tools Hub (`/tools`, DT01–DT20), Clinical Command Center (`/workspace/clinical-command`), Odontogram Undo/Redo + Perio Chart, Imaging zoom/rotate/DSD grid, 5 Specialty Hubs, Lab 10-stage Kanban board, privacy-masked waiting queue, Finance service contribution estimate, Patient correction requests & granular consents, Admin 9-tier SaaS plans & Go-Live Gate, and `004_denhub_v3_clinical_tools.sql`.
 
 ## V2.1.0 — Brand Identity Kit
 - Generated and integrated DENHUB brand kit (SVG/JPG logo, avatar, favicon, 16:9 OG thumbnail) into `index.html`, `TopNav`, `Footer`, `WorkspaceShell`, and `AdminPlatformPage`.
 
 ## V2.0.0 — 2026-12-26 (Functional Deep Build & Audit Remediation)
-- Unified slot conflict logic onto `DentalAvailabilityService`, removed patient PII leak from `CommandPalette`, connected live Homepage metrics and Finance 12-month series, added `WorkspaceLauncher`, `Chain360Page`, `CommunicationsPage`, 16 service categories, 11 `AppointmentStatus` states, EHR draft/sign, 10-stage Lab pipeline, review moderation, `ROUTE_FEATURE_REGISTRY`, React `ErrorBoundary`, `vercel.json` security headers, and `003_denhub_v2_workflows.sql`.
+- Unified slot conflict logic onto `DentalAvailabilityService`, removed patient PII leak from `CommandPalette`, connected live Homepage metrics and Finance 12-month series, added `WorkspaceLauncher`, `Chain360Page`, `CommunicationsPage`, 16 service groups, 11 `AppointmentStatus` states, EHR draft/sign, 10-stage Lab pipeline, review moderation, `ROUTE_FEATURE_REGISTRY`, `AppErrorBoundary`, `vercel.json` security headers, and `003_denhub_v2_workflows.sql`.
 
 ## V1.1.0 — Smart Map V1.0 (GEO & Connect Engine)
 - Implemented MapLibre GL JS + OpenFreeMap (`liberty`, `positron`, `bright`) with automatic Leaflet + OpenStreetMap fallback, 250 geo entities, 300 dentist profiles, `/workspace/geo` Admin Control Center, and `002_denhub_geo_postgis.sql`.

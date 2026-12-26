@@ -15,7 +15,7 @@ const PAYMENT_METHODS: { id: Invoice['paymentMethod']; label: string }[] = [
 ];
 
 export const FinancePage: React.FC = () => {
-  const { invoices, createInvoicePayment, financialSeriesLive, patients, dataset, locale, envMode } = useDenhub();
+  const { invoices, appointments, labOrders, purchaseOrders, createInvoicePayment, financialSeriesLive, patients, dataset, locale, envMode } = useDenhub();
   const [statusFilter, setStatusFilter] = useState('');
   const [method, setMethod] = useState<Invoice['paymentMethod']>('bank_transfer');
 
@@ -23,8 +23,50 @@ export const FinancePage: React.FC = () => {
     const billed = invoices.reduce((s, i) => s + i.totalVnd, 0);
     const collected = invoices.reduce((s, i) => s + i.paidVnd, 0);
     const ar = invoices.filter((i) => i.status !== 'refunded').reduce((s, i) => s + (i.totalVnd - i.paidVnd), 0);
-    return { billed, collected, ar };
-  }, [invoices]);
+    const supplierAp = purchaseOrders.reduce((s, po) => s + (po.totalVnd - po.paidVnd), 0);
+    const labCost = labOrders.reduce((s, lo) => s + lo.priceVnd, 0);
+    const completedApts = appointments.filter((a) => a.status === 'completed').length;
+    const convRate = Math.round((completedApts / Math.max(1, appointments.length)) * 100);
+    const occupiedChairs = dataset.chairs.filter((c) => c.status === 'occupied').length;
+    const chairUtil = Math.round((occupiedChairs / Math.max(1, dataset.chairs.length)) * 100);
+    const visitMap = new Map<string, number>();
+    appointments.forEach((a) => visitMap.set(a.patientId, (visitMap.get(a.patientId) || 0) + 1));
+    const repeatPatients = Array.from(visitMap.values()).filter((cnt) => cnt >= 2).length;
+    const repeatRate = Math.round((repeatPatients / Math.max(1, visitMap.size)) * 100);
+    return { billed, collected, ar, supplierAp, labCost, convRate, chairUtil, repeatRate };
+  }, [appointments, dataset.chairs, invoices, labOrders, purchaseOrders]);
+
+  const branchBreakdown = useMemo(() => {
+    const map = new Map<string, { revenue: number; count: number }>();
+    invoices.forEach((i) => {
+      const cur = map.get(i.branchId) || { revenue: 0, count: 0 };
+      map.set(i.branchId, { revenue: cur.revenue + i.paidVnd, count: cur.count + 1 });
+    });
+    return Array.from(map.entries())
+      .map(([branchId, v]) => ({
+        branchId,
+        name: dataset.branches.find((b) => b.id === branchId)?.name || branchId,
+        ...v,
+      }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 6);
+  }, [dataset.branches, invoices]);
+
+  const doctorBreakdown = useMemo(() => {
+    const map = new Map<string, { revenue: number; count: number }>();
+    invoices.forEach((i) => {
+      const cur = map.get(i.practitionerId) || { revenue: 0, count: 0 };
+      map.set(i.practitionerId, { revenue: cur.revenue + i.paidVnd, count: cur.count + 1 });
+    });
+    return Array.from(map.entries())
+      .map(([practitionerId, v]) => ({
+        practitionerId,
+        name: dataset.practitioners.find((d) => d.id === practitionerId)?.name || practitionerId,
+        ...v,
+      }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 6);
+  }, [dataset.practitioners, invoices]);
 
   const filtered = invoices.filter((i) => !statusFilter || i.status === statusFilter).slice(0, 25);
 
@@ -57,9 +99,15 @@ export const FinancePage: React.FC = () => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCell label="Tổng giá trị hóa đơn" value={formatVnd(totals.billed, locale)} note={`${invoices.length} hóa đơn năm 2026 (mẫu)`} />
-        <StatCell label="Đã thực thu" value={formatVnd(totals.collected, locale)} note="Tự động cập nhật khi thu ngân xác nhận" />
+        <StatCell label="Đã thực thu" value={formatVnd(totals.collected, locale)} note="Cập nhật động khi thu ngân xác nhận" />
         <StatCell label="Công nợ phải thu (AR)" value={formatVnd(totals.ar, locale)} note="Hóa đơn chưa trả & trả một phần" />
-        <StatCell label="Kết nối hóa đơn điện tử" value="Chờ cấu hình" note="e-Invoice Adapter sẵn sàng" />
+        <StatCell label="Công nợ NCC (AP) & Chi phí Labo" value={formatVnd(totals.supplierAp + totals.labCost, locale)} note={`NCC: ${formatVnd(totals.supplierAp, locale)} · Labo: ${formatVnd(totals.labCost, locale)}`} />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatCell label="Hiệu suất ghế nha khoa" value={`${totals.chairUtil}%`} note={`Tính từ ${dataset.chairs.length} ghế trên hệ thống`} />
+        <StatCell label="Tỷ lệ hoàn tất lịch hẹn" value={`${totals.convRate}%`} note={`Tính trên ${appointments.length} lịch hẹn liên thông`} />
+        <StatCell label="Tỷ lệ bệnh nhân quay lại" value={`${totals.repeatRate}%`} note="Bệnh nhân có ≥ 2 lịch hẹn ghi nhận" />
       </div>
 
       {/* 12-Month Live Derived Chart */}
@@ -175,6 +223,57 @@ export const FinancePage: React.FC = () => {
                   </tr>
                 );
               })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Live Revenue by Branch & Doctor */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white border border-[#D6E2E4] rounded-md overflow-hidden">
+          <div className="p-3.5 border-b border-[#D6E2E4] text-xs font-semibold text-[#0F2233]">
+            Top doanh thu theo chi nhánh (tính động từ hóa đơn)
+          </div>
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-[#F7FAFA] border-b border-[#D6E2E4] text-left text-[#5D6F80]">
+                <th className="py-2 px-4">Chi nhánh</th>
+                <th className="py-2 px-4 text-right">Số HĐ</th>
+                <th className="py-2 px-4 text-right">Thực thu</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EFF7F6]">
+              {branchBreakdown.map((b) => (
+                <tr key={b.branchId}>
+                  <td className="py-2 px-4 text-[#0F2233]">{b.name}</td>
+                  <td className="py-2 px-4 text-right font-mono tabular-nums">{b.count}</td>
+                  <td className="py-2 px-4 text-right font-mono tabular-nums font-medium text-[#0B4F54]">{formatVnd(b.revenue, locale)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="bg-white border border-[#D6E2E4] rounded-md overflow-hidden">
+          <div className="p-3.5 border-b border-[#D6E2E4] text-xs font-semibold text-[#0F2233]">
+            Top doanh thu theo bác sĩ (tính động từ hóa đơn)
+          </div>
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-[#F7FAFA] border-b border-[#D6E2E4] text-left text-[#5D6F80]">
+                <th className="py-2 px-4">Bác sĩ</th>
+                <th className="py-2 px-4 text-right">Số HĐ</th>
+                <th className="py-2 px-4 text-right">Thực thu</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EFF7F6]">
+              {doctorBreakdown.map((d) => (
+                <tr key={d.practitionerId}>
+                  <td className="py-2 px-4 text-[#0F2233]">{d.name}</td>
+                  <td className="py-2 px-4 text-right font-mono tabular-nums">{d.count}</td>
+                  <td className="py-2 px-4 text-right font-mono tabular-nums font-medium text-[#117A54]">{formatVnd(d.revenue, locale)}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

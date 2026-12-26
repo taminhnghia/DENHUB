@@ -17,6 +17,7 @@ import {
   Bell,
   ClipboardCheck,
   Calculator,
+  CheckSquare,
 } from 'lucide-react';
 import { useDenhub } from '../../services/store';
 import { Modal } from '../ui/Primitives';
@@ -46,6 +47,7 @@ const LAUNCHER_ITEMS: LauncherItem[] = [
   { id: 'insurance', label: 'Bảo hiểm', sub: 'Thẩm định thủ công', route: '/workspace/insurance', icon: Shield },
   { id: 'geo', label: 'GEO 360', sub: 'Bản đồ & Connect API', route: '/workspace/geo', icon: MapPin },
   { id: 'comms', label: 'Thông báo', sub: 'Trung tâm liên lạc', route: '/workspace/communications', icon: Bell },
+  { id: 'czero', label: 'Customer Zero', sub: '12 phân hệ & nghiệm thu', route: '/workspace/customer-zero', icon: CheckSquare },
   { id: 'admin', label: 'Quản trị nền tảng', sub: 'RBAC, kiểm toán & flags', route: '/workspace/admin', icon: Lock },
 ];
 
