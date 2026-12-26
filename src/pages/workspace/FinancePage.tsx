@@ -3,11 +3,21 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 import { Download } from 'lucide-react';
 import { formatVnd } from '../../i18n/translations';
 import { useDenhub } from '../../services/store';
+import type { Invoice } from '../../types/denhub';
 import { Button, downloadCsv, SectionHeading, StatCell } from '../../components/ui/Primitives';
 
+const PAYMENT_METHODS: { id: Invoice['paymentMethod']; label: string }[] = [
+  { id: 'cash', label: 'Tiền mặt' },
+  { id: 'bank_transfer', label: 'Chuyển khoản' },
+  { id: 'card', label: 'Thẻ POS' },
+  { id: 'payos_sim', label: 'PayOS (Mô phỏng)' },
+  { id: 'installment', label: 'Trả góp' },
+];
+
 export const FinancePage: React.FC = () => {
-  const { invoices, createInvoicePayment, dataset, patients, locale, envMode } = useDenhub();
+  const { invoices, createInvoicePayment, financialSeriesLive, patients, locale, envMode } = useDenhub();
   const [statusFilter, setStatusFilter] = useState('');
+  const [method, setMethod] = useState<Invoice['paymentMethod']>('bank_transfer');
 
   const totals = useMemo(() => {
     const billed = invoices.reduce((s, i) => s + i.totalVnd, 0);
@@ -16,12 +26,12 @@ export const FinancePage: React.FC = () => {
     return { billed, collected, ar };
   }, [invoices]);
 
-  const filtered = invoices.filter((i) => !statusFilter || i.status === statusFilter).slice(0, 20);
+  const filtered = invoices.filter((i) => !statusFilter || i.status === statusFilter).slice(0, 25);
 
   const exportCsv = () => {
     downloadCsv(
       'denhub_invoices_demo.csv',
-      invoices.slice(0, 50).map((i) => ({
+      invoices.slice(0, 100).map((i) => ({
         Code: i.code,
         Date: i.issueDate,
         TotalVND: i.totalVnd,
@@ -36,8 +46,8 @@ export const FinancePage: React.FC = () => {
   return (
     <div className="space-y-6">
       <SectionHeading
-        title="Tài chính, thu ngân & sổ cái (500 hóa đơn mẫu)"
-        subtitle="Tính toán số nguyên VNĐ an toàn, lưu vết giao dịch bất biến. Không tuyên bố tuân thủ chuẩn mực kế toán pháp lý khi chưa kiểm định."
+        title={`Tài chính, thu ngân & sổ cái (${invoices.length} hóa đơn mẫu)`}
+        subtitle="Biểu đồ và chỉ số tính toán động từ sổ hóa đơn thực tế trên phiên làm việc. Không tuyên bố tuân thủ chuẩn mực kế toán pháp lý khi chưa kiểm định."
         action={
           <Button size="sm" variant="secondary" onClick={exportCsv}>
             <Download className="w-3.5 h-3.5" /> Xuất CSV sổ hóa đơn
@@ -46,18 +56,18 @@ export const FinancePage: React.FC = () => {
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCell label="Tổng giá trị hóa đơn" value={formatVnd(totals.billed, locale)} note="500 hóa đơn năm 2026 (mẫu)" />
-        <StatCell label="Đã thực thu" value={formatVnd(totals.collected, locale)} note="Tách biệt với báo giá dự toán" />
+        <StatCell label="Tổng giá trị hóa đơn" value={formatVnd(totals.billed, locale)} note={`${invoices.length} hóa đơn năm 2026 (mẫu)`} />
+        <StatCell label="Đã thực thu" value={formatVnd(totals.collected, locale)} note="Tự động cập nhật khi thu ngân xác nhận" />
         <StatCell label="Công nợ phải thu (AR)" value={formatVnd(totals.ar, locale)} note="Hóa đơn chưa trả & trả một phần" />
         <StatCell label="Kết nối hóa đơn điện tử" value="Chờ cấu hình" note="e-Invoice Adapter sẵn sàng" />
       </div>
 
-      {/* 12-Month Real Derived Chart */}
+      {/* 12-Month Live Derived Chart */}
       <div className="bg-white border border-[#D6E2E4] rounded-md p-5">
-        <h3 className="text-sm font-semibold text-[#0F2233] mb-4">Doanh thu & chi phí vận hành 12 tháng (dữ liệu tổng hợp từ hóa đơn mẫu)</h3>
+        <h3 className="text-sm font-semibold text-[#0F2233] mb-4">Doanh thu & chi phí vận hành 12 tháng (cập nhật động từ giao dịch thu ngân)</h3>
         <div className="h-[260px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={dataset.financialSeries} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+            <BarChart data={financialSeriesLive} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#E6EEF0" vertical={false} />
               <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#5D6F80' }} axisLine={{ stroke: '#D6E2E4' }} />
               <YAxis tick={{ fontSize: 11, fill: '#5D6F80' }} tickFormatter={(v) => `${Math.round(v / 1000000)}tr`} axisLine={false} tickLine={false} />
@@ -73,13 +83,18 @@ export const FinancePage: React.FC = () => {
       <div className="bg-white border border-[#D6E2E4] rounded-md overflow-hidden">
         <div className="p-3.5 border-b border-[#D6E2E4] flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-[#0F2233]">Sổ cái hóa đơn & thu ngân POS</span>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-8 px-2 text-xs bg-[#F7FAFA] border border-[#D6E2E4] rounded">
-            <option value="">Tất cả trạng thái</option>
-            <option value="unpaid">Chưa thanh toán</option>
-            <option value="partial">Thanh toán một phần</option>
-            <option value="paid">Đã thanh toán</option>
-            <option value="refunded">Hoàn tiền</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <select value={method} onChange={(e) => setMethod(e.target.value as Invoice['paymentMethod'])} className="h-8 px-2 text-xs bg-[#F7FAFA] border border-[#D6E2E4] rounded">
+              {PAYMENT_METHODS.map((pm) => <option key={pm.id} value={pm.id}>Thu qua: {pm.label}</option>)}
+            </select>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-8 px-2 text-xs bg-[#F7FAFA] border border-[#D6E2E4] rounded">
+              <option value="">Tất cả trạng thái</option>
+              <option value="unpaid">Chưa thanh toán</option>
+              <option value="partial">Thanh toán một phần</option>
+              <option value="paid">Đã thanh toán</option>
+              <option value="refunded">Hoàn tiền</option>
+            </select>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs min-w-[780px]">
@@ -112,7 +127,7 @@ export const FinancePage: React.FC = () => {
                           size="sm"
                           variant="secondary"
                           disabled={envMode === 'PRODUCTION'}
-                          onClick={() => createInvoicePayment(inv.id, remain, 'cash')}
+                          onClick={() => createInvoicePayment(inv.id, remain, method)}
                         >
                           Thu đủ
                         </Button>

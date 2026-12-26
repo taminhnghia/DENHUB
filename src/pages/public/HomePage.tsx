@@ -14,6 +14,7 @@ import {
 import { IMG_HERO, IMG_DENTIST, IMG_LAB, IMG_SUITE } from '../../data/seedData';
 import { formatVnd, LOCALES, specialtyLabel } from '../../i18n/translations';
 import { useDenhub } from '../../services/store';
+import { DentalAvailabilityService } from '../../services/geo/availabilityService';
 import { Button, SafeImage, SectionHeading } from '../../components/ui/Primitives';
 
 const FAQS = [
@@ -45,6 +46,8 @@ export const HomePage: React.FC = () => {
     favorites,
     toggleFavorite,
     patients,
+    appointments,
+    invoices,
     activeAccount,
     switchAccount,
     setCommandOpen,
@@ -61,6 +64,18 @@ export const HomePage: React.FC = () => {
   const featuredClinics = useMemo(() => dataset.branches.slice(0, 6), [dataset.branches]);
   const emergencyClinics = useMemo(() => dataset.branches.filter((b) => b.open24h).slice(0, 4), [dataset.branches]);
   const featuredServices = useMemo(() => dataset.services.filter((s) => s.isFeatured).slice(0, 6), [dataset.services]);
+  const dynamicFaqs = useMemo(
+    () => [
+      {
+        q: FAQS[0].q,
+        a: `Không. Toàn bộ ${dataset.organizations.length} tổ chức, ${dataset.branches.length} chi nhánh, ${dataset.practitioners.length} bác sĩ, ${patients.length} hồ sơ bệnh nhân, ${appointments.length} lịch hẹn và ${invoices.length} hóa đơn đang hiển thị đều là dữ liệu giả lập (demo) nhằm minh họa đầy đủ quy trình vận hành.`,
+      },
+      FAQS[1],
+      FAQS[2],
+      FAQS[3],
+    ],
+    [appointments.length, dataset.branches.length, dataset.organizations.length, dataset.practitioners.length, invoices.length, patients.length],
+  );
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -225,17 +240,17 @@ export const HomePage: React.FC = () => {
         <div className="bg-white border border-[#D6E2E4] rounded-md p-4">
           <p className="text-xs text-[#5D6F80]">{tr('statBranches')}</p>
           <p className="text-2xl font-semibold text-[#0F2233] mt-1 tabular-nums">{dataset.branches.length}</p>
-          <p className="text-xs text-[#5D6F80] mt-1">Phân bố tại 7 tỉnh thành Việt Nam</p>
+          <p className="text-xs text-[#5D6F80] mt-1">Phân bố tại {cities.length} tỉnh thành Việt Nam</p>
         </div>
         <div className="bg-white border border-[#D6E2E4] rounded-md p-4">
           <p className="text-xs text-[#5D6F80]">{tr('statDentists')}</p>
           <p className="text-2xl font-semibold text-[#0F2233] mt-1 tabular-nums">{dataset.practitioners.length}</p>
-          <p className="text-xs text-[#5D6F80] mt-1">10 chuyên khoa lâm sàng chính</p>
+          <p className="text-xs text-[#5D6F80] mt-1">{dataset.services.length} nhóm dịch vụ minh bạch giá</p>
         </div>
         <div className="bg-white border border-[#D6E2E4] rounded-md p-4">
           <p className="text-xs text-[#5D6F80]">{tr('statPatients')}</p>
           <p className="text-2xl font-semibold text-[#0F2233] mt-1 tabular-nums">{patients.length}</p>
-          <p className="text-xs text-[#5D6F80] mt-1">Liên thông 1.500 lịch hẹn & 500 hóa đơn</p>
+          <p className="text-xs text-[#5D6F80] mt-1">Liên thông {appointments.length.toLocaleString('vi-VN')} lịch hẹn & {invoices.length.toLocaleString('vi-VN')} hóa đơn</p>
         </div>
       </section>
 
@@ -282,6 +297,9 @@ export const HomePage: React.FC = () => {
                   </p>
                   <p className="text-xs text-[#3E5163] mt-2">
                     {clinic.specialties.map((s) => specialtyLabel(s, locale)).join(' / ')}
+                  </p>
+                  <p className="text-xs font-medium text-[#117A54] mt-1.5 tabular-nums">
+                    Còn {DentalAvailabilityService.getAvailableCount(appointments, clinic.id)} khung giờ trống hôm nay
                   </p>
 
                   <div className="mt-auto pt-4 flex items-center justify-between gap-2 border-t border-[#EFF7F6]">
@@ -458,7 +476,7 @@ export const HomePage: React.FC = () => {
       <section>
         <SectionHeading title={tr('faqTitle')} />
         <div className="bg-white border border-[#D6E2E4] rounded-md divide-y divide-[#D6E2E4]">
-          {FAQS.map((faq, i) => {
+          {dynamicFaqs.map((faq, i) => {
             const expanded = openFaq === i;
             return (
               <div key={i}>

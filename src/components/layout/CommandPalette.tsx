@@ -3,8 +3,10 @@ import { Search, ArrowRight } from 'lucide-react';
 import { useDenhub } from '../../services/store';
 import { Modal } from '../ui/Primitives';
 
+import { canAccessClinicalRecords } from '../../services/authz';
+
 export const CommandPalette: React.FC = () => {
-  const { commandOpen, setCommandOpen, navigate, dataset, patients, tr, switchAccount, envMode } = useDenhub();
+  const { commandOpen, setCommandOpen, navigate, dataset, patients, tr, switchAccount, envMode, activeAccount } = useDenhub();
   const [query, setQuery] = useState('');
 
   const items = useMemo(() => {
@@ -19,6 +21,8 @@ export const CommandPalette: React.FC = () => {
       { group: 'Trang công khai', label: tr('navMarketplace'), path: '/marketplace' },
       { group: 'Trang công khai', label: tr('navAcademy'), path: '/academy' },
       { group: 'Trang công khai', label: tr('careers'), path: '/careers' },
+      { group: 'Trang công khai', label: tr('promotions'), path: '/promotions' },
+      { group: 'Trang công khai', label: tr('membership'), path: '/membership' },
       { group: 'Trang công khai', label: tr('navAccount'), path: '/account' },
       { group: 'Không gian điều hành', label: tr('wsClinic'), path: '/workspace/clinic' },
       { group: 'Không gian điều hành', label: tr('wsOdontogram'), path: '/workspace/odontogram' },
@@ -29,6 +33,8 @@ export const CommandPalette: React.FC = () => {
       { group: 'Không gian điều hành', label: tr('wsInventory'), path: '/workspace/inventory' },
       { group: 'Không gian điều hành', label: tr('wsEquipment'), path: '/workspace/equipment' },
       { group: 'Không gian điều hành', label: tr('wsLab'), path: '/workspace/lab' },
+      { group: 'Không gian điều hành', label: 'Chuỗi đa chi nhánh (Chain 360)', path: '/workspace/chain' },
+      { group: 'Không gian điều hành', label: 'Trung tâm thông báo', path: '/workspace/communications' },
       { group: 'Không gian điều hành', label: tr('wsCrm'), path: '/workspace/crm' },
       { group: 'Không gian điều hành', label: tr('wsHr'), path: '/workspace/hr' },
       { group: 'Không gian điều hành', label: tr('wsInsurance'), path: '/workspace/insurance' },
@@ -43,16 +49,34 @@ export const CommandPalette: React.FC = () => {
       label: b.name,
       path: `/clinics/${b.slug}`,
     }));
-    const patientHits = patients.slice(0, 5).map((p) => ({
-      group: 'Bệnh nhân mẫu',
-      label: `${p.code} · ${p.fullName}`,
-      path: `/workspace/odontogram`,
+    const serviceHits = dataset.services.slice(0, 8).map((s) => ({
+      group: 'Dịch vụ nha khoa',
+      label: s.nameVi,
+      path: `/services/${s.slug}`,
     }));
 
-    return [...routes, ...clinicHits, ...patientHits].filter(
+    // Strict RBAC guard: never leak clinical patient list to guest, patient, lab, supplier, or non-clinical roles
+    const canSearchPatients =
+      activeAccount.activeRole !== 'guest' &&
+      activeAccount.activeRole !== 'patient' &&
+      activeAccount.activeRole !== 'family_manager' &&
+      canAccessClinicalRecords(activeAccount.activeRole);
+
+    const patientHits = canSearchPatients
+      ? patients
+          .filter((p) => !activeAccount.organizationId || p.organizationId === activeAccount.organizationId)
+          .slice(0, 5)
+          .map((p) => ({
+            group: 'Bệnh nhân (Phân quyền)',
+            label: `${p.code} · ${p.fullName}`,
+            path: `/workspace/odontogram`,
+          }))
+      : [];
+
+    return [...routes, ...clinicHits, ...serviceHits, ...patientHits].filter(
       (it) => !q || it.label.toLowerCase().includes(q) || it.group.toLowerCase().includes(q),
     );
-  }, [dataset.branches, patients, query, tr]);
+  }, [activeAccount.activeRole, activeAccount.organizationId, dataset.branches, dataset.services, patients, query, tr]);
 
   return (
     <Modal open={commandOpen} onClose={() => setCommandOpen(false)} title="Tìm nhanh hệ sinh thái (Ctrl+K)" maxWidth="max-w-xl">

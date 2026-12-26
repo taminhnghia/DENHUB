@@ -130,6 +130,15 @@ export interface DentalService {
   warrantyMonths: number;
   stepsVi: string[];
   stepsEn: string[];
+  descriptionVi?: string;
+  descriptionEn?: string;
+  preparationVi?: string;
+  preparationEn?: string;
+  followUpVi?: string;
+  followUpEn?: string;
+  requirementsVi?: string;
+  requirementsEn?: string;
+  faqVi?: { q: string; a: string }[];
   isFeatured: boolean;
 }
 
@@ -173,7 +182,18 @@ export interface Chair {
   status: 'available' | 'occupied' | 'sterilizing' | 'maintenance';
 }
 
-export type AppointmentStatus = 'scheduled' | 'confirmed' | 'checked_in' | 'in_chair' | 'completed' | 'cancelled' | 'no_show';
+export type AppointmentStatus =
+  | 'pending'
+  | 'scheduled'
+  | 'confirmed'
+  | 'checked_in'
+  | 'waiting'
+  | 'in_consultation'
+  | 'in_chair'
+  | 'completed'
+  | 'cancelled'
+  | 'rescheduled'
+  | 'no_show';
 
 export interface Appointment {
   id: string;
@@ -374,7 +394,23 @@ export interface LabOrder {
   material: string;
   shade: string;
   stlFileName?: string;
-  stage: 'received' | 'cad_design' | 'milling' | 'qc_glaze' | 'in_delivery' | 'completed' | 'remake';
+  stage:
+    | 'draft'
+    | 'submitted'
+    | 'accepted'
+    | 'received'
+    | 'cad_design'
+    | 'milling'
+    | 'in_production'
+    | 'qc_glaze'
+    | 'quality_review'
+    | 'ready_for_delivery'
+    | 'in_delivery'
+    | 'delivered'
+    | 'accepted_by_clinic'
+    | 'remake'
+    | 'remake_requested'
+    | 'completed';
   technician: string;
   dueDate: string;
   priceVnd: number;
@@ -518,4 +554,68 @@ export interface ImplantCase {
   stage: 'planned' | 'surgical_placed' | 'osseointegration' | 'abutment' | 'crown_loaded';
   surgeryDate: string;
   warrantyYears: number;
+}
+
+export type DomainEventName =
+  | 'AppointmentCreated'
+  | 'AppointmentConfirmed'
+  | 'PatientCheckedIn'
+  | 'EncounterStarted'
+  | 'TreatmentPlanApproved'
+  | 'ProcedureCompleted'
+  | 'InventoryConsumed'
+  | 'LabOrderCreated'
+  | 'LabOrderDelivered'
+  | 'InvoiceIssued'
+  | 'PaymentConfirmed'
+  | 'TreatmentCompleted'
+  | 'FollowUpScheduled';
+
+export interface DomainEvent {
+  id: string;
+  name: DomainEventName;
+  idempotencyKey: string;
+  entityType: string;
+  entityId: string;
+  summary: string;
+  status: 'processed' | 'retrying' | 'failed';
+  attempts: number;
+  timestamp: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  channel: 'in_app' | 'email_sim' | 'sms_sim';
+  category: 'appointment' | 'treatment' | 'payment' | 'lab' | 'marketplace' | 'system';
+  title: string;
+  body: string;
+  recipient: string;
+  read: boolean;
+  privacySanitized: true;
+  createdAt: string;
+}
+
+export interface ReviewItem {
+  id: string;
+  targetType: 'branch' | 'practitioner';
+  targetId: string;
+  authorLabel: string;
+  rating: number;
+  comment: string;
+  verifiedVisit: boolean;
+  status: 'approved' | 'pending' | 'hidden';
+  createdAt: string;
+}
+
+export interface BranchTransfer {
+  id: string;
+  code: string;
+  fromBranchId: string;
+  toBranchId: string;
+  sku: string;
+  itemName: string;
+  quantity: number;
+  unit: string;
+  status: 'requested' | 'in_transit' | 'received';
+  createdAt: string;
 }

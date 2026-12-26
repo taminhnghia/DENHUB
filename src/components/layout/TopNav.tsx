@@ -3,7 +3,7 @@ import { Home, Building2, MapPin, ShoppingBag, User } from 'lucide-react';
 import { useDenhub } from '../../services/store';
 
 export const TopNav: React.FC = () => {
-  const { route, navigate, tr } = useDenhub();
+  const { route, navigate, tr, locale } = useDenhub();
 
   const navItems = [
     { path: '/clinics', label: tr('navClinics'), icon: Building2 },
@@ -13,12 +13,13 @@ export const TopNav: React.FC = () => {
     { path: '/account', label: tr('navAccount'), icon: User },
   ];
 
+  const homeLabel = locale === 'vi' ? 'Trang chủ' : locale === 'zh-CN' ? '首页' : locale === 'ja' ? 'ホーム' : locale === 'ko' ? '홈' : locale === 'es' ? 'Inicio' : 'Home';
   const mobileItems = [
-    { path: '/', label: 'Trang chủ', en: 'Home', icon: Home },
-    { path: '/clinics', label: tr('navClinics'), en: tr('navClinics'), icon: Building2 },
-    { path: '/map', label: tr('navMap'), en: tr('navMap'), icon: MapPin },
-    { path: '/marketplace', label: tr('navMarketplace'), en: tr('navMarketplace'), icon: ShoppingBag },
-    { path: '/account', label: tr('navAccount'), en: tr('navAccount'), icon: User },
+    { path: '/', label: homeLabel, icon: Home },
+    { path: '/clinics', label: tr('navClinics'), icon: Building2 },
+    { path: '/map', label: tr('navMap'), icon: MapPin },
+    { path: '/marketplace', label: tr('navMarketplace'), icon: ShoppingBag },
+    { path: '/account', label: tr('navAccount'), icon: User },
   ];
 
   return (

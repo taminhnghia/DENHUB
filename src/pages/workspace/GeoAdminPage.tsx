@@ -5,10 +5,12 @@ import { MapDiagnosticsService, MapProviderService, RoutingProvider } from '../.
 import { CONNECT_API_CONTRACTS, INITIAL_CONNECT_EVENTS, retryConnectEvent } from '../../services/geo/connectEngine';
 import type { ConnectSyncEvent, GeoVerificationRequest, MapProviderState } from '../../types/geo';
 import { Button, SectionHeading, StatCell } from '../../components/ui/Primitives';
+import { useDenhub } from '../../services/store';
 
 const LazyLeafletPicker = lazy(() => import('../../components/map/LeafletFallbackCanvas'));
 
 export const GeoAdminPage: React.FC = () => {
+  const { domainEvents } = useDenhub();
   const geoData = useMemo(() => buildGeoDataset(), []);
   const audit = useMemo(() => MapDiagnosticsService.auditCoordinates(geoData.entities), [geoData.entities]);
   const webglOk = useMemo(() => MapProviderService.detectWebGL(), []);
@@ -257,6 +259,34 @@ export const GeoAdminPage: React.FC = () => {
                         <span className="text-[#117A54]">Hoàn tất</span>
                       )}
                     </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="bg-white border border-[#D6E2E4] rounded-md overflow-x-auto">
+            <div className="px-4 py-3 border-b border-[#D6E2E4] text-sm font-semibold text-[#0F2233]">
+              Sự kiện miền nghiệp vụ trực tiếp (Domain Events — {domainEvents.length})
+            </div>
+            <table className="w-full text-xs min-w-[760px]">
+              <thead>
+                <tr className="bg-[#F7FAFA] border-b border-[#D6E2E4] text-left text-[#5D6F80]">
+                  <th className="py-2.5 px-4">Sự kiện</th>
+                  <th className="py-2.5 px-4">Nội dung</th>
+                  <th className="py-2.5 px-4">Idempotency Key</th>
+                  <th className="py-2.5 px-4">Thời điểm</th>
+                  <th className="py-2.5 px-4">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFF7F6]">
+                {domainEvents.slice(0, 20).map((de) => (
+                  <tr key={de.id}>
+                    <td className="py-2.5 px-4 font-mono font-semibold text-[#0B4F54]">{de.name}</td>
+                    <td className="py-2.5 px-4">{de.summary}</td>
+                    <td className="py-2.5 px-4 font-mono text-[11px]">{de.idempotencyKey}</td>
+                    <td className="py-2.5 px-4 font-mono text-[11px] text-[#5D6F80]">{de.timestamp.slice(0, 19).replace('T', ' ')}</td>
+                    <td className="py-2.5 px-4 font-medium text-[#117A54]">{de.status}</td>
                   </tr>
                 ))}
               </tbody>

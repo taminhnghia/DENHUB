@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { Download, RotateCcw } from 'lucide-react';
-import { INTEGRATION_ADAPTERS } from '../../services/adapters';
+import { INTEGRATION_ADAPTERS, ROUTE_FEATURE_REGISTRY } from '../../services/adapters';
 import { ROLE_DEFINITIONS, ROLE_LABELS } from '../../services/authz';
 import { formatVnd } from '../../i18n/translations';
 import { useDenhub } from '../../services/store';
@@ -133,17 +133,17 @@ export const MasterDataPage: React.FC = () => {
 };
 
 export const AdminPlatformPage: React.FC = () => {
-  const { auditLogs, featureFlags, toggleFeatureFlag, resetDemoData, envMode, setEnvMode, locale } = useDenhub();
+  const { auditLogs, featureFlags, toggleFeatureFlag, resetDemoData, envMode, setEnvMode, locale, reviews, moderateReview } = useDenhub();
 
   return (
     <div className="space-y-6">
       <SectionHeading
         title="Quản trị nền tảng, bảo mật & bộ điều hợp tích hợp"
-        subtitle="Minh bạch trạng thái kết nối dịch vụ bên ngoài. Không bao giờ khẳng định kết nối thật đang chạy khi chưa cấu hình và xác minh."
+        subtitle="Minh bạch trạng thái kết nối dịch vụ bên ngoài, kiểm duyệt đánh giá công khai và sổ đăng ký tính năng theo từng route."
         action={
           <div className="flex gap-2">
             <Button size="sm" variant="secondary" onClick={() => setEnvMode(envMode === 'DEMO' ? 'PRODUCTION' : 'DEMO')}>
-              {envMode === 'DEMO' ? 'Xem thử Production Guard' : 'Quay lại DEMO'}
+              {envMode === 'DEMO' ? 'Xem thử Bảo vệ Prod' : 'Quay lại DEMO'}
             </Button>
             <Button size="sm" variant="danger" onClick={resetDemoData}>
               <RotateCcw className="w-3.5 h-3.5" /> Đặt lại dữ liệu mẫu
@@ -183,6 +183,48 @@ export const AdminPlatformPage: React.FC = () => {
         </table>
       </div>
 
+      {/* Review Moderation */}
+      <div className="bg-white border border-[#D6E2E4] rounded-md overflow-x-auto">
+        <div className="px-4 py-3 border-b border-[#D6E2E4] text-sm font-semibold text-[#0F2233]">
+          Kiểm duyệt đánh giá công khai ({reviews.length})
+        </div>
+        <table className="w-full text-xs min-w-[740px]">
+          <thead>
+            <tr className="bg-[#F7FAFA] border-b border-[#D6E2E4] text-left text-[#5D6F80]">
+              <th className="py-2.5 px-4">Đối tượng</th>
+              <th className="py-2.5 px-4">Người gửi / Sao</th>
+              <th className="py-2.5 px-4">Nội dung</th>
+              <th className="py-2.5 px-4">Trạng thái</th>
+              <th className="py-2.5 px-4 text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#EFF7F6]">
+            {reviews.map((rv) => (
+              <tr key={rv.id}>
+                <td className="py-2.5 px-4 font-mono text-[#5D6F80]">{rv.targetType}: {rv.targetId}</td>
+                <td className="py-2.5 px-4 font-medium">{rv.authorLabel} · {rv.rating}/5</td>
+                <td className="py-2.5 px-4 text-[#3E5163] max-w-md">{rv.comment}</td>
+                <td className="py-2.5 px-4 font-medium">
+                  <span className={rv.status === 'approved' ? 'text-[#117A54]' : rv.status === 'pending' ? 'text-[#A65C08]' : 'text-[#B42318]'}>
+                    {rv.status === 'approved' ? 'Đã duyệt' : rv.status === 'pending' ? 'Chờ duyệt' : 'Đang ẩn'}
+                  </span>
+                </td>
+                <td className="py-2.5 px-4 text-right">
+                  <div className="inline-flex gap-1.5">
+                    {rv.status !== 'approved' && (
+                      <Button size="sm" variant="secondary" onClick={() => moderateReview(rv.id, 'approved')}>Duyệt</Button>
+                    )}
+                    {rv.status !== 'hidden' && (
+                      <Button size="sm" variant="ghost" onClick={() => moderateReview(rv.id, 'hidden')}>Ẩn</Button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
       {/* Feature Flags & Audit Log */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 bg-white border border-[#D6E2E4] rounded-md p-5">
@@ -212,6 +254,41 @@ export const AdminPlatformPage: React.FC = () => {
             ))}
           </div>
         </div>
+      </div>
+
+      {/* Route / Feature Completeness Registry */}
+      <div className="bg-white border border-[#D6E2E4] rounded-md overflow-x-auto">
+        <div className="px-4 py-3 border-b border-[#D6E2E4] text-sm font-semibold text-[#0F2233]">
+          Sổ đăng ký tính năng & route ({ROUTE_FEATURE_REGISTRY.length} phân hệ)
+        </div>
+        <table className="w-full text-xs min-w-[820px]">
+          <thead>
+            <tr className="bg-[#F7FAFA] border-b border-[#D6E2E4] text-left text-[#5D6F80]">
+              <th className="py-2.5 px-4">Phân hệ</th>
+              <th className="py-2.5 px-4">Route</th>
+              <th className="py-2.5 px-4">Quyền hạn</th>
+              <th className="py-2.5 px-4">Nguồn dữ liệu</th>
+              <th className="py-2.5 px-4">Phụ thuộc ngoài</th>
+              <th className="py-2.5 px-4">Mức sẵn sàng</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#EFF7F6]">
+            {ROUTE_FEATURE_REGISTRY.map((entry) => (
+              <tr key={entry.module}>
+                <td className="py-2 px-4 font-medium text-[#0F2233]">{entry.module}</td>
+                <td className="py-2 px-4 font-mono text-[#0B4F54]">{entry.route}</td>
+                <td className="py-2 px-4 font-mono text-[11px] text-[#5D6F80]">{entry.permission}</td>
+                <td className="py-2 px-4 text-[#3E5163]">{entry.dataSource}</td>
+                <td className="py-2 px-4 text-[#3E5163]">{entry.externalDep}</td>
+                <td className="py-2 px-4 font-medium">
+                  <span className={entry.prodReadiness === 'ready_static' ? 'text-[#117A54]' : 'text-[#A65C08]'}>
+                    {entry.prodReadiness === 'ready_static' ? 'Sẵn sàng tĩnh' : 'Cần Backend/RLS'}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

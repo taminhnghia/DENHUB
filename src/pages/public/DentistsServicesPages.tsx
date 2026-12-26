@@ -75,12 +75,13 @@ export const DentistsPage: React.FC = () => {
 };
 
 export const DentistDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
-  const { dataset, navigate, locale } = useDenhub();
+  const { dataset, reviews, navigate, locale } = useDenhub();
   const dr = dataset.practitioners.find((d) => d.slug === slug) || dataset.practitioners[0];
   const branch = dataset.branches.find((b) => b.id === dr.branchId) || dataset.branches[0];
+  const docReviews = reviews.filter((r) => r.targetType === 'practitioner' && r.targetId === dr.id && r.status === 'approved');
   return (
-    <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8">
-      <button onClick={() => navigate('/dentists')} className="inline-flex items-center gap-1.5 text-sm text-[#3E5163] hover:text-[#0B4F54] mb-5 cursor-pointer">
+    <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <button onClick={() => navigate('/dentists')} className="inline-flex items-center gap-1.5 text-sm text-[#3E5163] hover:text-[#0B4F54] cursor-pointer">
         <ArrowLeft className="w-4 h-4" /> Danh sách bác sĩ
       </button>
       <div className="bg-white border border-[#D6E2E4] rounded-md p-6 grid grid-cols-1 md:grid-cols-12 gap-6">
@@ -93,10 +94,11 @@ export const DentistDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
             <h1 className="text-2xl font-bold text-[#0F2233] mt-1">{dr.name}</h1>
             <p className="text-sm text-[#3E5163] mt-1">{dr.title}</p>
             <dl className="mt-4 space-y-2 text-sm border-t border-[#EFF7F6] pt-4">
-              <div className="flex justify-between"><dt className="text-[#5D6F80]">Cơ sở làm việc:</dt><dd className="text-[#0F2233] font-medium">{branch.name}</dd></div>
-              <div className="flex justify-between"><dt className="text-[#5D6F80]">Chứng chỉ giả lập:</dt><dd className="font-mono text-xs">{dr.licenseCode}</dd></div>
-              <div className="flex justify-between"><dt className="text-[#5D6F80]">Lịch làm việc:</dt><dd>{dr.scheduleDays.join(', ')}</dd></div>
-              <div className="flex justify-between"><dt className="text-[#5D6F80]">Phí khám tham khảo:</dt><dd className="font-mono font-medium tabular-nums">{formatVnd(dr.consultationFeeVnd, locale)}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-[#5D6F80]">Cơ sở chính:</dt><dd className="text-[#0F2233] font-medium text-right">{branch.name}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-[#5D6F80]">Chứng chỉ giả lập:</dt><dd className="font-mono text-xs">{dr.licenseCode} (Chưa xác thực cơ quan nhà nước)</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-[#5D6F80]">Ngôn ngữ hỗ trợ:</dt><dd className="uppercase text-xs font-mono">{dr.languages.join(', ')}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-[#5D6F80]">Lịch làm việc:</dt><dd>{dr.scheduleDays.join(', ')}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-[#5D6F80]">Phí khám tham khảo:</dt><dd className="font-mono font-medium tabular-nums">{formatVnd(dr.consultationFeeVnd, locale)}</dd></div>
             </dl>
           </div>
           <Button className="mt-6 w-fit" onClick={() => navigate(`/booking?branchId=${branch.id}&doctorId=${dr.id}`)}>
@@ -104,6 +106,20 @@ export const DentistDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
           </Button>
         </div>
       </div>
+
+      {docReviews.length > 0 && (
+        <div className="bg-white border border-[#D6E2E4] rounded-md p-5">
+          <h2 className="text-sm font-semibold text-[#0F2233] mb-3">Đánh giá từ người bệnh (Mẫu đã kiểm duyệt)</h2>
+          <div className="space-y-3 text-xs">
+            {docReviews.map((rv) => (
+              <div key={rv.id} className="p-3 bg-[#F7FAFA] border border-[#D6E2E4] rounded">
+                <p className="font-medium text-[#0F2233]">{rv.authorLabel} · {rv.rating}/5</p>
+                <p className="text-[#3E5163] mt-1">{rv.comment}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -155,15 +171,17 @@ export const ServiceDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
   const { dataset, navigate, locale } = useDenhub();
   const srv = dataset.services.find((s) => s.slug === slug) || dataset.services[0];
   const steps = locale === 'vi' ? srv.stepsVi : srv.stepsEn;
+  const related = dataset.services.filter((x) => x.specialty === srv.specialty && x.id !== srv.id).slice(0, 3);
 
   return (
-    <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8">
-      <button onClick={() => navigate('/services')} className="inline-flex items-center gap-1.5 text-sm text-[#3E5163] hover:text-[#0B4F54] mb-5 cursor-pointer">
-        <ArrowLeft className="w-4 h-4" /> Danh mục dịch vụ
+    <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <button onClick={() => navigate('/services')} className="inline-flex items-center gap-1.5 text-sm text-[#3E5163] hover:text-[#0B4F54] cursor-pointer">
+        <ArrowLeft className="w-4 h-4" /> Danh mục 16 dịch vụ
       </button>
       <div className="bg-white border border-[#D6E2E4] rounded-md p-6">
         <p className="text-xs font-mono text-[#5D6F80]">{srv.code} · {specialtyLabel(srv.specialty, locale)}</p>
         <h1 className="text-2xl font-bold text-[#0F2233] mt-1">{locale === 'vi' ? srv.nameVi : srv.nameEn}</h1>
+        {srv.descriptionVi && <p className="text-sm text-[#3E5163] mt-2 leading-relaxed">{srv.descriptionVi}</p>}
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm bg-[#F7FAFA] border border-[#D6E2E4] rounded-md p-4">
           <div><p className="text-xs text-[#5D6F80]">Khoảng giá tham khảo</p><p className="font-mono font-semibold text-[#0B4F54] mt-0.5 tabular-nums">{formatVnd(srv.priceMinVnd, locale)} – {formatVnd(srv.priceMaxVnd, locale)}</p></div>
           <div><p className="text-xs text-[#5D6F80]">Thời lượng dự kiến</p><p className="font-semibold text-[#0F2233] mt-0.5 tabular-nums">{srv.durationMin} phút</p></div>
@@ -178,8 +196,43 @@ export const ServiceDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
             </li>
           ))}
         </ol>
-        <Button className="mt-6" onClick={() => navigate(`/booking?serviceId=${srv.id}`)}>Đặt lịch tư vấn dịch vụ này</Button>
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="p-3.5 bg-[#F7FAFA] border border-[#D6E2E4] rounded">
+            <p className="font-semibold text-[#0F2233]">Chuẩn bị trước khám</p>
+            <p className="text-[#3E5163] mt-1">{srv.preparationVi || 'Mang theo thông tin tiền sử bệnh và dị ứng nếu có.'}</p>
+          </div>
+          <div className="p-3.5 bg-[#F7FAFA] border border-[#D6E2E4] rounded">
+            <p className="font-semibold text-[#0F2233]">Chăm sóc & tái khám</p>
+            <p className="text-[#3E5163] mt-1">{srv.followUpVi || 'Tuân thủ hướng dẫn của bác sĩ điều trị và tái khám đúng hẹn.'}</p>
+          </div>
+          <div className="p-3.5 bg-[#F7FAFA] border border-[#D6E2E4] rounded">
+            <p className="font-semibold text-[#0F2233]">Yêu cầu bác sĩ</p>
+            <p className="text-[#3E5163] mt-1">{srv.requirementsVi || 'Bác sĩ Răng Hàm Mặt có chứng chỉ hành nghề hợp lệ.'}</p>
+          </div>
+        </div>
+        <p className="mt-4 text-[11px] text-[#5D6F80]">
+          Lưu ý y khoa: Thông tin dịch vụ mang tính tham khảo giáo dục sức khỏe, không phải lời khuyên chẩn đoán cá nhân.
+        </p>
+        <Button className="mt-5" onClick={() => navigate(`/booking?serviceId=${srv.id}`)}>Đặt lịch tư vấn dịch vụ này</Button>
       </div>
+
+      {related.length > 0 && (
+        <div className="bg-white border border-[#D6E2E4] rounded-md p-5">
+          <h2 className="text-sm font-semibold text-[#0F2233] mb-3">Dịch vụ cùng chuyên khoa</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            {related.map((r) => (
+              <button
+                key={r.id}
+                onClick={() => navigate(`/services/${r.slug}`)}
+                className="p-3 border border-[#D6E2E4] rounded text-left hover:border-[#0B4F54] cursor-pointer"
+              >
+                <p className="font-medium text-[#0F2233]">{locale === 'vi' ? r.nameVi : r.nameEn}</p>
+                <p className="font-mono text-[#0B4F54] mt-1">{formatVnd(r.priceMinVnd, locale)}+</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -2,13 +2,17 @@ import React from 'react';
 import { ShieldCheck, AlertTriangle } from 'lucide-react';
 import { formatVnd } from '../../i18n/translations';
 import { useDenhub } from '../../services/store';
-import { Button, SectionHeading } from '../../components/ui/Primitives';
+import { Button, SectionHeading, StatCell } from '../../components/ui/Primitives';
 
 export const InventoryPage: React.FC = () => {
-  const { inventoryLots, adjustInventoryQty, locale, pushToast } = useDenhub();
+  const { inventoryLots, adjustInventoryQty, locale, pushToast, navigate } = useDenhub();
 
   // Sort by expiry date (FEFO: First Expired, First Out)
   const fefoLots = [...inventoryLots].sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
+  const totalValueVnd = inventoryLots.reduce((sum, lot) => sum + lot.quantity * lot.unitCostVnd, 0);
+  const lowCount = inventoryLots.filter((lot) => lot.quantity < lot.minLevel && !lot.recalled).length;
+  const recalledCount = inventoryLots.filter((lot) => lot.recalled).length;
+  const earliestExpiry = fefoLots[0]?.expiryDate || '—';
 
   const move = (lotId: string, delta: number, reason: string) => {
     const res = adjustInventoryQty(lotId, delta, reason);
@@ -20,7 +24,19 @@ export const InventoryPage: React.FC = () => {
       <SectionHeading
         title="Kho vật tư, mua hàng & truy xuất lô FEFO"
         subtitle="Ưu tiên xuất trước các lô gần hạn (FEFO). Hệ thống chặn nghiêm ngặt tồn kho âm và khóa xuất lô đang thu hồi (Recall)."
+        action={
+          <Button size="sm" variant="secondary" onClick={() => navigate('/workspace/chain')}>
+            Điều chuyển chi nhánh
+          </Button>
+        }
       />
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCell label="Tổng giá trị tồn kho (giá vốn)" value={formatVnd(totalValueVnd, locale)} note="Tính từ đơn giá lô nhập hiện có" />
+        <StatCell label="Lô dưới định mức (PO)" value={lowCount} note="Đề xuất bổ sung mua hàng B2B" />
+        <StatCell label="Lô đang thu hồi (Recall)" value={recalledCount} note="Tự động khóa xuất điều trị" />
+        <StatCell label="Hạn dùng gần nhất (FEFO)" value={earliestExpiry} note="Ưu tiên xuất trước theo hạn" />
+      </div>
 
       <div className="bg-white border border-[#D6E2E4] rounded-md overflow-x-auto">
         <table className="w-full text-xs min-w-[820px]">

@@ -17,9 +17,8 @@ export const DentalAvailabilityService = {
       return AUTHORITATIVE_SLOTS.map((time) => ({ time, available: true }));
     }
     const branchApts = appointments.filter(
-      (a) => a.branchId === branchId && a.date === date && a.status !== 'cancelled',
+      (a) => a.branchId === branchId && a.date === date && a.status !== 'cancelled' && a.status !== 'rescheduled',
     );
-    // Simulate chair capacity threshold cleanly from actual appointment records
     return AUTHORITATIVE_SLOTS.map((time) => {
       const busyCount = branchApts.filter((a) => a.startTime === time).length;
       return { time, available: busyCount < 3 };
@@ -30,11 +29,13 @@ export const DentalAvailabilityService = {
   },
   hasSlotConflict(
     appointments: Appointment[],
-    input: { date: string; startTime: string; practitionerId: string; chairId: string },
+    input: { date: string; startTime: string; practitionerId: string; chairId: string; excludeId?: string },
   ): boolean {
     return appointments.some(
       (a) =>
+        a.id !== input.excludeId &&
         a.status !== 'cancelled' &&
+        a.status !== 'rescheduled' &&
         a.date === input.date &&
         a.startTime === input.startTime &&
         (a.practitionerId === input.practitionerId || a.chairId === input.chairId),

@@ -2,10 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { Heart, MapPin, Clock, Scale, ArrowLeft, Phone } from 'lucide-react';
 import { specialtyLabel, formatVnd } from '../../i18n/translations';
 import { useDenhub } from '../../services/store';
+import { DentalAvailabilityService } from '../../services/geo/availabilityService';
 import { Button, EmptyState, Modal, Pagination, SafeImage, SectionHeading } from '../../components/ui/Primitives';
 
 export const ClinicsPage: React.FC = () => {
-  const { dataset, navigate, locale, tr, favorites, toggleFavorite, compareIds, toggleCompare, clearCompare } = useDenhub();
+  const { dataset, appointments, navigate, locale, tr, favorites, toggleFavorite, compareIds, toggleCompare, clearCompare } = useDenhub();
   const params = new URLSearchParams(window.location.search);
 
   const [query, setQuery] = useState(params.get('q') || '');
@@ -136,6 +137,9 @@ export const ClinicsPage: React.FC = () => {
                     <Clock className="w-3.5 h-3.5" /> {b.openingHours} · <span className="tabular-nums">{b.chairCount} ghế</span>
                   </p>
                   <p className="text-xs text-[#3E5163] mt-1.5">{b.specialties.map((s) => specialtyLabel(s, locale)).join(' / ')}</p>
+                  <p className="text-xs text-[#117A54] font-medium mt-1 tabular-nums">
+                    Còn {DentalAvailabilityService.getAvailableCount(appointments, b.id)} khung giờ trống hôm nay
+                  </p>
 
                   <div className="mt-auto pt-4 flex items-center justify-between gap-2 border-t border-[#EFF7F6]">
                     <div className="flex items-center gap-2">
@@ -195,10 +199,12 @@ export const ClinicsPage: React.FC = () => {
 };
 
 export const ClinicDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
-  const { dataset, navigate, locale, tr } = useDenhub();
+  const { dataset, appointments, reviews, navigate, locale, tr } = useDenhub();
   const branch = dataset.branches.find((b) => b.slug === slug) || dataset.branches[0];
   const doctors = dataset.practitioners.filter((d) => d.branchId === branch.id);
   const displayDoctors = doctors.length > 0 ? doctors : dataset.practitioners.slice(0, 4);
+  const openSlotsToday = DentalAvailabilityService.getAvailableCount(appointments, branch.id);
+  const branchReviews = reviews.filter((r) => r.targetType === 'branch' && r.targetId === branch.id && r.status === 'approved');
 
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8">
@@ -226,7 +232,9 @@ export const ClinicDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
               <Clock className="w-4 h-4 shrink-0 text-[#0B4F54]" /> {branch.openingHours}
             </p>
             <div className="mt-4 pt-4 border-t border-[#EFF7F6] text-xs text-[#5D6F80] space-y-1">
+              <p className="font-medium text-[#117A54] tabular-nums">Lịch trống hôm nay: {openSlotsToday} khung giờ khả dụng</p>
               <p>Quy mô: {branch.chairCount} ghế điều trị · {branch.roomCount} phòng chức năng</p>
+              <p>Tiện ích: Có lối đi tiếp cận xe lăn · Bãi đỗ xe (mẫu) · {branch.dentalTourismReady ? 'Hỗ trợ khách quốc tế' : 'Nội địa'}</p>
               <p>Bảo hiểm hỗ trợ: {branch.insuranceAccepted.join(', ')}</p>
               <p>Đánh giá mẫu: {branch.rating} / 5 ({branch.reviewCount} lượt)</p>
             </div>
@@ -247,13 +255,61 @@ export const ClinicDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
               <h3 className="text-sm font-semibold text-[#0F2233] mt-1">{dr.name}</h3>
               <p className="text-xs text-[#3E5163] mt-1">{dr.title}</p>
               <p className="text-xs font-mono text-[#0F2233] mt-2 tabular-nums">Khám: {formatVnd(dr.consultationFeeVnd, locale)}</p>
-              <Button size="sm" variant="secondary" className="mt-3 w-full" onClick={() => navigate(`/booking?branchId=${branch.id}&doctorId=${dr.id}`)}>
-                Đặt với bác sĩ
-              </Button>
+              <div className="mt-3 flex gap-2">
+                <Button size="sm" variant="secondary" className="flex-1" onClick={() => navigate(`/booking?branchId=${branch.id}&doctorId=${dr.id}`)}>
+                  Đặt lịch
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => navigate(`/dentists/${dr.slug}`)}>Hồ sơ</Button>
+              </div>
             </div>
           ))}
         </div>
       </section>
+
+      <section className="mb-8">
+        <SectionHeading title="Dịch vụ & khoảng giá tham khảo" subtitle="Chi phí chính thức do bác sĩ chỉ định sau khi thăm khám lâm sàng." />
+        <div className="bg-white border border-[#D6E2E4] rounded-md overflow-x-auto">
+          <table className="w-full text-xs min-w-[600px]">
+            <thead>
+              <tr className="bg-[#F7FAFA] border-b border-[#D6E2E4] text-left text-[#5D6F80]">
+                <th className="py-2.5 px-4">Dịch vụ</th>
+                <th className="py-2.5 px-4">Chuyên khoa</th>
+                <th className="py-2.5 px-4 text-right">Khoảng giá tham khảo</th>
+                <th className="py-2.5 px-4 text-right">Đặt khám</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EFF7F6]">
+              {dataset.services.slice(0, 8).map((srv) => (
+                <tr key={srv.id}>
+                  <td className="py-2.5 px-4 font-medium text-[#0F2233]">{locale === 'vi' ? srv.nameVi : srv.nameEn}</td>
+                  <td className="py-2.5 px-4 text-[#3E5163]">{specialtyLabel(srv.specialty, locale)}</td>
+                  <td className="py-2.5 px-4 text-right font-mono tabular-nums">{formatVnd(srv.priceMinVnd, locale)} – {formatVnd(srv.priceMaxVnd, locale)}</td>
+                  <td className="py-2.5 px-4 text-right">
+                    <Button size="sm" variant="secondary" onClick={() => navigate(`/booking?branchId=${branch.id}&serviceId=${srv.id}`)}>Đặt lịch</Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {branchReviews.length > 0 && (
+        <section>
+          <SectionHeading title="Đánh giá đã kiểm duyệt (Dữ liệu mẫu)" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {branchReviews.map((rv) => (
+              <div key={rv.id} className="bg-white border border-[#D6E2E4] rounded-md p-4 text-xs">
+                <div className="flex justify-between text-[#5D6F80]">
+                  <span className="font-medium text-[#0F2233]">{rv.authorLabel}</span>
+                  <span className="font-mono">{rv.rating}/5 · {rv.createdAt}</span>
+                </div>
+                <p className="text-[#3E5163] mt-2 leading-relaxed">{rv.comment}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 };

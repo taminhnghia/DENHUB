@@ -27,6 +27,40 @@ import { LabWorkspacePage } from './pages/workspace/LabWorkspacePage';
 import { CrmPage, HrPage, InsurancePage, AiAssistantPage } from './pages/workspace/EnterpriseModulesPage';
 import { BiDashboardPage, MasterDataPage, AdminPlatformPage } from './pages/workspace/AdminPlatformPage';
 import { GeoAdminPage } from './pages/workspace/GeoAdminPage';
+import { Chain360Page } from './pages/workspace/Chain360Page';
+import { CommunicationsPage } from './pages/workspace/CommunicationsPage';
+
+class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; message: string }> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error.message || 'Lỗi hiển thị không mong đợi.' };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[#F7FAFA] p-6">
+          <div className="max-w-md w-full bg-white border border-[#D6E2E4] rounded-md p-6 text-center space-y-3">
+            <p className="text-xs font-mono text-[#B42318]">DENHUB RECOVERY</p>
+            <h1 className="text-lg font-bold text-[#0F2233]">Không thể hiển thị phân hệ này</h1>
+            <p className="text-xs text-[#5D6F80]">{this.state.message}</p>
+            <button
+              onClick={() => window.location.assign('/')}
+              className="px-4 py-2 text-xs font-medium bg-[#0B4F54] text-white rounded-md cursor-pointer"
+            >
+              Quay về trang chủ
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const RouterView: React.FC = () => {
   const { route, toasts, dismissToast, navigate } = useDenhub();
@@ -75,6 +109,10 @@ const RouterView: React.FC = () => {
         return <AdminPlatformPage />;
       case '/workspace/geo':
         return <GeoAdminPage />;
+      case '/workspace/chain':
+        return <Chain360Page />;
+      case '/workspace/communications':
+        return <CommunicationsPage />;
       default:
         return <ClinicOSPage />;
     }
@@ -131,8 +169,10 @@ const RouterView: React.FC = () => {
 
 export default function App() {
   return (
-    <DenhubProvider>
-      <RouterView />
-    </DenhubProvider>
+    <AppErrorBoundary>
+      <DenhubProvider>
+        <RouterView />
+      </DenhubProvider>
+    </AppErrorBoundary>
   );
 }

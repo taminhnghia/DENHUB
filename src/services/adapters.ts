@@ -26,8 +26,8 @@ export const INTEGRATION_ADAPTERS: IntegrationAdapter[] = [
     category: 'Database & RLS',
     envVars: ['DATABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'],
     status: 'requires_config',
-    descriptionVi: 'Đã chuẩn bị migration SQL và chính sách RLS trong supabase/migrations/001_denhub_schema.sql.',
-    descriptionEn: 'Migration SQL and RLS policies prepared in supabase/migrations/001_denhub_schema.sql.',
+    descriptionVi: 'Đã chuẩn bị migration SQL, PostGIS và chính sách RLS trong supabase/migrations/001–003.',
+    descriptionEn: 'Migration SQL, PostGIS, and RLS policies prepared in supabase/migrations/001–003.',
   },
   {
     id: 'supabase_storage',
@@ -70,9 +70,9 @@ export const INTEGRATION_ADAPTERS: IntegrationAdapter[] = [
     name: 'MapLibre GL / OpenStreetMap',
     category: 'Geospatial',
     envVars: ['MAP_STYLE_URL', 'MAP_TILE_API_KEY'],
-    status: 'simulated_demo',
-    descriptionVi: 'Bản đồ tương tác nội bộ theo tọa độ Việt Nam để chạy ổn định không cần khóa API.',
-    descriptionEn: 'Interactive built-in Vietnam coordinate map running cleanly offline; ready to swap MapLibre tile style.',
+    status: 'requires_config',
+    descriptionVi: 'MapLibre GL JS + OpenFreeMap (miễn phí, không cần API key) kèm Leaflet/OpenStreetMap tự động dự phòng; Routing API trực tiếp đang chờ cấu hình.',
+    descriptionEn: 'MapLibre GL JS + OpenFreeMap (keyless) with automatic Leaflet/OSM fallback; live routing API awaiting config.',
   },
   {
     id: 'ai_provider',
@@ -126,3 +126,42 @@ export function createIdempotencyKey(prefix = 'PAY'): string {
   const rand = Math.random().toString(36).slice(2, 10).toUpperCase();
   return `${prefix}-${Date.now()}-${rand}`;
 }
+
+/** Ensures sensitive clinical details are never sent inside unsecured email or SMS payloads. */
+export function sanitizeNotificationText(text: string): string {
+  return text
+    .replace(/\b(K0[0-9]\.[0-9]|ICD-?10[:\s]*\S+)\b/gi, '[mã lâm sàng đã ẩn]')
+    .replace(/(dị ứng|bệnh án|chẩn đoán|đơn thuốc|thuốc)\s*:[^.;\n]+/gi, '$1: [xem trong cổng bảo mật DENHUB]');
+}
+
+export interface FeatureRegistryEntry {
+  module: string;
+  route: string;
+  permission: string;
+  dataSource: string;
+  status: 'implemented' | 'demo_simulated';
+  externalDep: string;
+  prodReadiness: 'requires_backend' | 'ready_static';
+}
+
+export const ROUTE_FEATURE_REGISTRY: FeatureRegistryEntry[] = [
+  { module: 'Consumer Homepage', route: '/', permission: 'public:read', dataSource: 'DenhubStore + DentalAvailabilityService', status: 'implemented', externalDep: 'Không bắt buộc', prodReadiness: 'ready_static' },
+  { module: 'Clinic Directory & 360', route: '/clinics', permission: 'public:read', dataSource: 'DenhubStore (branches, reviews, availability)', status: 'implemented', externalDep: 'Không bắt buộc', prodReadiness: 'requires_backend' },
+  { module: 'Doctor Directory & 360', route: '/dentists', permission: 'public:read', dataSource: 'DenhubStore (practitioners)', status: 'implemented', externalDep: 'Kiểm định CCHN thật', prodReadiness: 'requires_backend' },
+  { module: 'Service Discovery Engine', route: '/services', permission: 'public:read', dataSource: 'DENTAL_SERVICES (16 nhóm dịch vụ)', status: 'implemented', externalDep: 'Duyệt nội dung y khoa', prodReadiness: 'requires_backend' },
+  { module: 'Smart Map GEO 360', route: '/map', permission: 'public:read', dataSource: 'GeoSeed (250 điểm) + DentalAvailabilityService', status: 'implemented', externalDep: 'OpenFreeMap / OSM / Routing', prodReadiness: 'requires_backend' },
+  { module: 'Booking Engine', route: '/booking', permission: 'public:read / appointment:book', dataSource: 'DentalAvailabilityService + DenhubStore', status: 'implemented', externalDep: 'Server transaction + SMS/Email', prodReadiness: 'requires_backend' },
+  { module: 'Patient 360 & Family', route: '/account', permission: 'patient:self_read / family:manage', dataSource: 'DenhubStore (EHR, plans, consent, family)', status: 'demo_simulated', externalDep: 'Supabase Auth + RLS', prodReadiness: 'requires_backend' },
+  { module: 'Marketplace 360', route: '/marketplace', permission: 'public:read / marketplace:buy', dataSource: 'DenhubStore (300 SP, RFQ, cart, orders)', status: 'demo_simulated', externalDep: 'PayOS HMAC + Logistics', prodReadiness: 'requires_backend' },
+  { module: 'Academy & Careers', route: '/academy, /careers', permission: 'public:read / academy:enroll', dataSource: 'DenhubStore (30 khóa, 100 việc làm)', status: 'demo_simulated', externalDep: 'LMS video storage', prodReadiness: 'requires_backend' },
+  { module: 'Clinic OS & Reception', route: '/workspace/clinic', permission: 'clinic:read / queue:manage', dataSource: 'DenhubStore (appointments, chairs, EHR)', status: 'demo_simulated', externalDep: 'PostgreSQL + Audit log', prodReadiness: 'requires_backend' },
+  { module: 'Odontogram FDI', route: '/workspace/odontogram', permission: 'odontogram:write', dataSource: 'DenhubStore (toothObservations)', status: 'demo_simulated', externalDep: 'PostgreSQL + 3D/DICOM', prodReadiness: 'requires_backend' },
+  { module: 'Treatment Plans & Specialties', route: '/workspace/treatment-plans, /workspace/specialties', permission: 'plan:write', dataSource: 'DenhubStore (300 kế hoạch, Ortho, Implant)', status: 'demo_simulated', externalDep: 'E-signature pháp lý', prodReadiness: 'requires_backend' },
+  { module: 'Lab 360', route: '/workspace/lab', permission: 'lab:read_min_pii / lab:create', dataSource: 'DenhubStore (10 trạng thái, ẩn PII)', status: 'demo_simulated', externalDep: 'Private STL Storage', prodReadiness: 'requires_backend' },
+  { module: 'Inventory & Costing', route: '/workspace/inventory', permission: 'inventory:*', dataSource: 'DenhubStore (FEFO, Recall, tính giá vốn)', status: 'demo_simulated', externalDep: 'PostgreSQL transactions', prodReadiness: 'requires_backend' },
+  { module: 'Finance 360 & Payments', route: '/workspace/finance', permission: 'finance:*', dataSource: 'DenhubStore (500 HĐ, live chart, CSV)', status: 'demo_simulated', externalDep: 'PayOS + e-Invoice', prodReadiness: 'requires_backend' },
+  { module: 'Chain 360 (Multi-branch)', route: '/workspace/chain', permission: 'org:* / bi:chain', dataSource: 'DenhubStore (org, branch comparison, transfer)', status: 'demo_simulated', externalDep: 'Org-scoped RLS', prodReadiness: 'requires_backend' },
+  { module: 'Communication Center', route: '/workspace/communications', permission: 'crm:manage / clinic:read', dataSource: 'DenhubStore (in-app, email/sms sim, 6 ngôn ngữ)', status: 'demo_simulated', externalDep: 'SMTP / Resend / SMS VN', prodReadiness: 'requires_backend' },
+  { module: 'GEO & Connect Control Center', route: '/workspace/geo', permission: 'platform:*', dataSource: 'MapDiagnostics + DomainEvents + Connect API', status: 'demo_simulated', externalDep: 'PostGIS + Webhook queue', prodReadiness: 'requires_backend' },
+  { module: 'Admin, Security & Moderation', route: '/workspace/admin', permission: 'platform:* / audit:read', dataSource: 'DenhubStore (flags, audit, reviews, registry)', status: 'demo_simulated', externalDep: 'Authz backend + WAF', prodReadiness: 'requires_backend' },
+];

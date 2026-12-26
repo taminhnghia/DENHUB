@@ -5,15 +5,31 @@ import { useDenhub } from '../../services/store';
 import type { LabOrder } from '../../types/denhub';
 import { Button, Modal, SectionHeading } from '../../components/ui/Primitives';
 
-const STAGES: { id: LabOrder['stage']; label: string }[] = [
-  { id: 'received', label: 'Tiếp nhận' },
-  { id: 'cad_design', label: 'Thiết kế CAD' },
-  { id: 'milling', label: 'Gia công Milling' },
-  { id: 'qc_glaze', label: 'Kiểm định QC / Nướng' },
-  { id: 'in_delivery', label: 'Đang giao' },
-  { id: 'completed', label: 'Hoàn tất' },
-  { id: 'remake', label: 'Làm lại' },
+const SMP02_STAGES: { id: LabOrder['stage']; label: string }[] = [
+  { id: 'draft', label: '1. Bản nháp' },
+  { id: 'submitted', label: '2. Đã gửi Lab' },
+  { id: 'accepted', label: '3. Lab đã nhận' },
+  { id: 'in_production', label: '4. Đang sản xuất' },
+  { id: 'quality_review', label: '5. Kiểm định QC' },
+  { id: 'ready_for_delivery', label: '6. Sẵn sàng giao' },
+  { id: 'delivered', label: '7. Đã giao' },
+  { id: 'accepted_by_clinic', label: '8. Nha khoa duyệt' },
+  { id: 'remake_requested', label: '9. Yêu cầu làm lại' },
+  { id: 'completed', label: '10. Hoàn tất' },
 ];
+
+const LEGACY_STAGE_MAP: Partial<Record<LabOrder['stage'], LabOrder['stage']>> = {
+  received: 'accepted',
+  cad_design: 'in_production',
+  milling: 'in_production',
+  qc_glaze: 'quality_review',
+  in_delivery: 'ready_for_delivery',
+  remake: 'remake_requested',
+};
+
+function normalizeStage(stage: LabOrder['stage']): LabOrder['stage'] {
+  return LEGACY_STAGE_MAP[stage] || stage;
+}
 
 export const LabWorkspacePage: React.FC = () => {
   const { labOrders, updateLabStage, createLabOrder, dataset, locale } = useDenhub();
@@ -23,6 +39,11 @@ export const LabWorkspacePage: React.FC = () => {
   const [restorationType, setRestorationType] = useState('Mão Zirconia');
   const [shade, setShade] = useState('A2');
   const [stlFileName, setStlFileName] = useState('scan_case_demo.stl');
+
+  const stageCounts = SMP02_STAGES.map((st) => ({
+    ...st,
+    count: labOrders.filter((o) => normalizeStage(o.stage) === st.id).length,
+  }));
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,7 +70,7 @@ export const LabWorkspacePage: React.FC = () => {
   return (
     <div className="space-y-6">
       <SectionHeading
-        title="DENHUB Lab — Quản lý đơn Labo nha khoa số"
+        title="DENHUB Lab — Quy trình 10 công đoạn nha khoa số"
         subtitle="Bảo vệ quyền riêng tư: chỉ chia sẻ mã bệnh nhân nội bộ, vị trí răng, màu răng và tệp STL tối thiểu cần thiết."
         action={<Button size="sm" onClick={() => setOpen(true)}><Plus className="w-3.5 h-3.5" /> Tạo đơn Labo mới</Button>}
       />
@@ -57,6 +78,16 @@ export const LabWorkspacePage: React.FC = () => {
       <div className="bg-[#EFF7F6] border border-[#D6E2E4] rounded-md px-4 py-2.5 text-xs text-[#3E5163] flex items-center gap-2">
         <ShieldCheck className="w-4 h-4 text-[#0B4F54] shrink-0" />
         <span>Hồ sơ labo ẩn hoàn toàn họ tên, số điện thoại và bệnh sử không liên quan của người bệnh.</span>
+      </div>
+
+      {/* Compact 10-stage pipeline overview */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {stageCounts.map((sc) => (
+          <div key={sc.id} className="bg-white border border-[#D6E2E4] rounded px-3 py-2 flex items-center justify-between text-xs">
+            <span className="text-[#3E5163] truncate pr-2">{sc.label}</span>
+            <span className="font-mono font-semibold text-[#0B4F54] tabular-nums">{sc.count}</span>
+          </div>
+        ))}
       </div>
 
       <div className="bg-white border border-[#D6E2E4] rounded-md overflow-x-auto">
@@ -69,7 +100,7 @@ export const LabWorkspacePage: React.FC = () => {
               <th className="py-3 px-4">Màu / STL</th>
               <th className="py-3 px-4">Hạn giao</th>
               <th className="py-3 px-4 text-right">Đơn giá</th>
-              <th className="py-3 px-4">Công đoạn sản xuất</th>
+              <th className="py-3 px-4">Công đoạn sản xuất (10 bước)</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EFF7F6]">
@@ -90,11 +121,11 @@ export const LabWorkspacePage: React.FC = () => {
                 <td className="py-3 px-4 text-right font-mono tabular-nums">{formatVnd(lo.priceVnd, locale)}</td>
                 <td className="py-3 px-4">
                   <select
-                    value={lo.stage}
+                    value={normalizeStage(lo.stage)}
                     onChange={(e) => updateLabStage(lo.id, e.target.value as LabOrder['stage'])}
                     className="h-8 px-2 bg-[#F7FAFA] border border-[#D6E2E4] rounded text-xs cursor-pointer"
                   >
-                    {STAGES.map((st) => <option key={st.id} value={st.id}>{st.label}</option>)}
+                    {SMP02_STAGES.map((st) => <option key={st.id} value={st.id}>{st.label}</option>)}
                   </select>
                 </td>
               </tr>

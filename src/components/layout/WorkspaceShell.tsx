@@ -23,10 +23,15 @@ import {
   ChevronLeft,
   ChevronRight,
   RotateCcw,
+  LayoutGrid,
+  Bell,
+  GitBranch,
+  MapPin,
 } from 'lucide-react';
 import { ROLE_LABELS } from '../../services/authz';
 import { useDenhub } from '../../services/store';
 import { LOCALES } from '../../i18n/translations';
+import { WorkspaceLauncher } from './WorkspaceLauncher';
 
 interface NavGroup {
   title: string;
@@ -48,10 +53,18 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
     setEnvMode,
     resetDemoData,
     setCommandOpen,
+    activeBranchId,
+    setActiveBranchId,
+    notifications,
   } = useDenhub();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [launcherOpen, setLauncherOpen] = useState(false);
+  const unreadCount = notifications.filter((n) => !n.read).length;
+  const orgBranches = dataset.branches.filter(
+    (b) => !activeAccount.organizationId || b.organizationId === activeAccount.organizationId,
+  );
 
   const groups: NavGroup[] = [
     {
@@ -76,6 +89,8 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
     {
       title: 'Tăng trưởng & Đối tác',
       items: [
+        { path: '/workspace/chain', label: 'Chuỗi đa chi nhánh', icon: GitBranch },
+        { path: '/workspace/communications', label: 'Thông báo & Liên lạc', icon: Bell },
         { path: '/workspace/crm', label: tr('wsCrm'), icon: Users },
         { path: '/workspace/hr', label: tr('wsHr'), icon: UserCheck },
         { path: '/workspace/insurance', label: tr('wsInsurance'), icon: Shield },
@@ -86,7 +101,7 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
       title: 'Quản trị hệ thống',
       items: [
         { path: '/workspace/bi', label: tr('wsBi'), icon: BarChart3 },
-        { path: '/workspace/geo', label: 'GEO & Connect Map', icon: ScanLine },
+        { path: '/workspace/geo', label: 'GEO & Connect Map', icon: MapPin },
         { path: '/workspace/master-data', label: tr('wsMasterData'), icon: Database },
         { path: '/workspace/admin', label: tr('wsAdmin'), icon: Lock },
       ],
@@ -191,8 +206,30 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
 
           <div className="flex items-center gap-2 shrink-0">
             <button
+              onClick={() => setLauncherOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs bg-[#EFF7F6] text-[#0B4F54] border border-[#D6E2E4] rounded hover:border-[#0B4F54] cursor-pointer"
+              title="Chuyển không gian làm việc"
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Ứng dụng</span>
+            </button>
+
+            <button
+              onClick={() => navigate('/workspace/communications')}
+              className="relative p-1.5 rounded border border-[#D6E2E4] bg-white hover:border-[#0B4F54] cursor-pointer"
+              aria-label="Thông báo"
+            >
+              <Bell className="w-3.5 h-3.5 text-[#3E5163]" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#B42318] text-white text-[10px] font-mono flex items-center justify-center">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            <button
               onClick={() => setCommandOpen(true)}
-              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs bg-[#F7FAFA] border border-[#D6E2E4] rounded hover:border-[#0B4F54] cursor-pointer"
+              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs bg-[#F7FAFA] border border-[#D6E2E4] rounded hover:border-[#0B4F54] cursor-pointer"
             >
               <Command className="w-3.5 h-3.5" /> Ctrl+K
             </button>
@@ -208,11 +245,24 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
 
             {envMode === 'DEMO' && (
               <>
+                {orgBranches.length > 1 && (
+                  <select
+                    value={activeBranchId || ''}
+                    onChange={(e) => setActiveBranchId(e.target.value || null)}
+                    aria-label="Chi nhánh"
+                    className="hidden 2xl:block h-8 px-2 text-xs bg-white border border-[#D6E2E4] rounded max-w-[165px] cursor-pointer"
+                  >
+                    <option value="">Tất cả chi nhánh</option>
+                    {orgBranches.map((br) => (
+                      <option key={br.id} value={br.id}>{br.district}, {br.city}</option>
+                    ))}
+                  </select>
+                )}
                 <select
                   value={activeAccount.id}
                   onChange={(e) => switchAccount(e.target.value)}
                   aria-label="Account"
-                  className="hidden sm:block h-8 px-2 text-xs bg-[#F7FAFA] border border-[#D6E2E4] rounded max-w-[165px] cursor-pointer"
+                  className="hidden sm:block h-8 px-2 text-xs bg-[#F7FAFA] border border-[#D6E2E4] rounded max-w-[150px] cursor-pointer"
                 >
                   {dataset.demoAccounts.map((acc) => (
                     <option key={acc.id} value={acc.id}>{acc.name}</option>
@@ -239,7 +289,7 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
                 envMode === 'PRODUCTION' ? 'bg-[#A65C08] text-white border-[#A65C08]' : 'bg-white text-[#0F2233] border-[#D6E2E4]'
               }`}
             >
-              {envMode === 'DEMO' ? 'DEMO' : 'PROD GUARD'}
+              {envMode === 'DEMO' ? 'DEMO' : 'BẢO VỆ PROD'}
             </button>
           </div>
         </header>
@@ -252,6 +302,7 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
 
         <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
       </div>
+      <WorkspaceLauncher open={launcherOpen} onClose={() => setLauncherOpen(false)} />
     </div>
   );
 };

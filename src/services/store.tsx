@@ -1,13 +1,17 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import { buildDeterministicDataset, type DenhubDataset } from '../data/seedData';
 import { t, type TranslationKeys } from '../i18n/translations';
-import { calcInvoiceTotals, createIdempotencyKey } from './adapters';
+import { calcInvoiceTotals, createIdempotencyKey, sanitizeNotificationText } from './adapters';
+import { DentalAvailabilityService } from './geo/availabilityService';
 import type {
   Appointment,
   AppointmentStatus,
   AuditLog,
+  BranchTransfer,
   CartItem,
   DemoAccount,
+  DomainEvent,
+  DomainEventName,
   EnvironmentMode,
   EquipmentItem,
   InsuranceClaim,
@@ -16,7 +20,10 @@ import type {
   Locale,
   MarketplaceOrder,
   MedicalRecord,
+  MonthlyFinancialPoint,
+  NotificationItem,
   Patient,
+  ReviewItem,
   RoleId,
   ToothObservation,
   TreatmentPlan,
@@ -57,6 +64,16 @@ interface PersistedOverlay {
   dataExportRequestedAt: string | null;
   auditLogs: AuditLog[];
   featureFlags: Record<string, boolean>;
+  activeBranchId: string | null;
+  rescheduleOverrides: Record<string, { date: string; startTime: string; status: AppointmentStatus }>;
+  signedRecordIds: Record<string, { signedBy: string; signedAt: string }>;
+  customMedicalRecords: MedicalRecord[];
+  customNotifications: NotificationItem[];
+  readNotificationIds: string[];
+  reviewStatusOverrides: Record<string, ReviewItem['status']>;
+  customTransfers: BranchTransfer[];
+  transferStatusOverrides: Record<string, BranchTransfer['status']>;
+  customDomainEvents: DomainEvent[];
 }
 
 const STORAGE_KEY = 'denhub_demo_state_v1';
@@ -97,6 +114,16 @@ const defaultOverlay: PersistedOverlay = {
     payos_live_webhook: false,
     dicom_diagnostic_mode: false,
   },
+  activeBranchId: 'br-01',
+  rescheduleOverrides: {},
+  signedRecordIds: {},
+  customMedicalRecords: [],
+  customNotifications: [],
+  readNotificationIds: [],
+  reviewStatusOverrides: {},
+  customTransfers: [],
+  transferStatusOverrides: {},
+  customDomainEvents: [],
 };
 
 function loadOverlay(): PersistedOverlay {
@@ -137,6 +164,13 @@ interface DenhubContextValue {
   jobs: DenhubDataset['jobs'];
   insuranceClaims: InsuranceClaim[];
   auditLogs: AuditLog[];
+  financialSeriesLive: MonthlyFinancialPoint[];
+  notifications: NotificationItem[];
+  reviews: ReviewItem[];
+  branchTransfers: BranchTransfer[];
+  domainEvents: DomainEvent[];
+  activeBranchId: string | null;
+  setActiveBranchId: (branchId: string | null) => void;
   // UI globals
   favorites: string[];
   toggleFavorite: (id: string) => void;
@@ -149,9 +183,12 @@ interface DenhubContextValue {
   checkoutCart: (buyerName: string) => { ok: boolean; error?: string; order?: MarketplaceOrder };
   // Clinical & Ops mutations
   bookAppointment: (input: Omit<Appointment, 'id' | 'createdAt' | 'status'>) => { ok: boolean; error?: string; appointment?: Appointment };
+  rescheduleAppointment: (id: string, date: string, startTime: string) => { ok: boolean; error?: string };
   updateAppointmentStatus: (id: string, status: AppointmentStatus) => void;
   registerPatient: (input: Omit<Patient, 'id' | 'code' | 'isDemo' | 'relationships' | 'rewardPoints' | 'outstandingBalanceVnd' | 'lastVisit'>) => Patient;
   saveToothObservation: (obs: Omit<ToothObservation, 'id' | 'recordedAt' | 'chartVersion'>) => void;
+  createMedicalRecord: (input: Omit<MedicalRecord, 'id' | 'version' | 'amendments' | 'signed'>) => void;
+  signMedicalRecord: (recordId: string) => void;
   amendMedicalRecord: (recordId: string, reason: string, note: string) => void;
   approveTreatmentPlan: (planId: string) => void;
   createInvoicePayment: (invoiceId: string, amountVnd: number, method: Invoice['paymentMethod']) => void;
@@ -164,6 +201,11 @@ interface DenhubContextValue {
   applyJob: (jobId: string) => void;
   reviewInsuranceClaim: (claimId: string, status: InsuranceClaim['status'], note: string) => void;
   toggleLeadConsent: (leadId: string, next: boolean) => void;
+  markNotificationRead: (id: string) => void;
+  sendNotification: (input: { channel: NotificationItem['channel']; category: NotificationItem['category']; title: string; body: string; recipient: string }) => void;
+  moderateReview: (id: string, status: ReviewItem['status']) => void;
+  createBranchTransfer: (input: Omit<BranchTransfer, 'id' | 'code' | 'status' | 'createdAt'>) => void;
+  advanceBranchTransfer: (id: string, next: BranchTransfer['status']) => void;
   claimVoucher: (code: string) => void;
   claimedVouchers: string[];
   toggleFeatureFlag: (flag: string) => void;
@@ -254,9 +296,31 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         summary,
         timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
       };
-      setOverlay((prev) => ({ ...prev, auditLogs: [entry, ...prev.auditLogs].slice(0, 80) }));
+      setOverlay((prev) => ({ ...prev, auditLogs: [entry, ...prev.auditLogs].slice(0, 100) }));
     },
     [activeRoleOverride, baseDataset.demoAccounts, overlay.activeAccountId],
+  );
+
+  const emitDomainEvent = useCallback(
+    (name: DomainEventName, entityType: string, entityId: string, summary: string) => {
+      const idempotencyKey = createIdempotencyKey(`EVT-${name.slice(0, 4).toUpperCase()}`);
+      const evt: DomainEvent = {
+        id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        name,
+        idempotencyKey,
+        entityType,
+        entityId,
+        summary,
+        status: 'processed',
+        attempts: 1,
+        timestamp: new Date().toISOString().slice(0, 19).replace('T', ' '),
+      };
+      setOverlay((prev) => ({
+        ...prev,
+        customDomainEvents: [evt, ...(prev.customDomainEvents || [])].slice(0, 100),
+      }));
+    },
+    [],
   );
 
   const activeAccount = useMemo(() => {
@@ -316,18 +380,26 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const appointments = useMemo(() => {
     const merged = [...overlay.customAppointments, ...baseDataset.appointments];
-    return merged.map((a) => (overlay.statusOverrides[a.id] ? { ...a, status: overlay.statusOverrides[a.id] } : a));
-  }, [baseDataset.appointments, overlay.customAppointments, overlay.statusOverrides]);
+    return merged.map((a) => {
+      const resch = overlay.rescheduleOverrides?.[a.id];
+      const st = overlay.statusOverrides[a.id];
+      if (resch) return { ...a, date: resch.date, startTime: resch.startTime, status: st || resch.status };
+      return st ? { ...a, status: st } : a;
+    });
+  }, [baseDataset.appointments, overlay.customAppointments, overlay.rescheduleOverrides, overlay.statusOverrides]);
 
   const toothObservations = useMemo(
     () => [...overlay.toothObservations, ...baseDataset.toothObservations],
     [baseDataset.toothObservations, overlay.toothObservations],
   );
 
-  const medicalRecords = useMemo(
-    () => (overlay.medicalRecords.length > 0 ? overlay.medicalRecords : baseDataset.medicalRecords),
-    [baseDataset.medicalRecords, overlay.medicalRecords],
-  );
+  const medicalRecords = useMemo(() => {
+    const baseList = overlay.medicalRecords.length > 0 ? overlay.medicalRecords : baseDataset.medicalRecords;
+    return [...(overlay.customMedicalRecords || []), ...baseList].map((mr) => {
+      const sig = overlay.signedRecordIds?.[mr.id];
+      return sig ? { ...mr, signed: true, signedBy: sig.signedBy, signedAt: sig.signedAt } : mr;
+    });
+  }, [baseDataset.medicalRecords, overlay.customMedicalRecords, overlay.medicalRecords, overlay.signedRecordIds]);
 
   const treatmentPlans = useMemo(
     () =>
@@ -395,6 +467,50 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const auditLogs = useMemo(
     () => [...overlay.auditLogs, ...baseDataset.auditLogs],
     [baseDataset.auditLogs, overlay.auditLogs],
+  );
+
+  const financialSeriesLive = useMemo<MonthlyFinancialPoint[]>(() => {
+    return baseDataset.financialSeries.map((basePoint, mIdx) => {
+      const mStr = String(mIdx + 1).padStart(2, '0');
+      const monthInvoices = invoices.filter((inv) => inv.issueDate.startsWith(`2026-${mStr}`));
+      const revenue = monthInvoices.reduce((acc, inv) => acc + inv.paidVnd, 0);
+      const expense = Math.round(revenue * (0.58 + (mIdx % 3) * 0.03));
+      return {
+        ...basePoint,
+        revenueVnd: revenue,
+        expenseVnd: expense,
+        profitVnd: revenue - expense,
+      };
+    });
+  }, [baseDataset.financialSeries, invoices]);
+
+  const notifications = useMemo(
+    () =>
+      [...(overlay.customNotifications || []), ...baseDataset.notifications].map((n) =>
+        (overlay.readNotificationIds || []).includes(n.id) ? { ...n, read: true } : n,
+      ),
+    [baseDataset.notifications, overlay.customNotifications, overlay.readNotificationIds],
+  );
+
+  const reviews = useMemo(
+    () =>
+      baseDataset.reviews.map((rv) =>
+        overlay.reviewStatusOverrides?.[rv.id] ? { ...rv, status: overlay.reviewStatusOverrides[rv.id] } : rv,
+      ),
+    [baseDataset.reviews, overlay.reviewStatusOverrides],
+  );
+
+  const branchTransfers = useMemo(
+    () =>
+      [...(overlay.customTransfers || []), ...baseDataset.branchTransfers].map((trf) =>
+        overlay.transferStatusOverrides?.[trf.id] ? { ...trf, status: overlay.transferStatusOverrides[trf.id] } : trf,
+      ),
+    [baseDataset.branchTransfers, overlay.customTransfers, overlay.transferStatusOverrides],
+  );
+
+  const domainEvents = useMemo(
+    () => [...(overlay.customDomainEvents || []), ...baseDataset.domainEvents],
+    [baseDataset.domainEvents, overlay.customDomainEvents],
   );
 
   // Actions
@@ -480,15 +596,8 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const bookAppointment = useCallback(
     (input: Omit<Appointment, 'id' | 'createdAt' | 'status'>) => {
-      // Server-style conflict detection: prevent overlapping dentist OR chair on same date & slot
-      const conflict = appointments.find(
-        (a) =>
-          a.status !== 'cancelled' &&
-          a.date === input.date &&
-          a.startTime === input.startTime &&
-          (a.practitionerId === input.practitionerId || a.chairId === input.chairId),
-      );
-      if (conflict) {
+      // Single authoritative conflict check shared with Smart Map & Booking UI
+      if (DentalAvailabilityService.hasSlotConflict(appointments, input)) {
         return { ok: false, error: t(overlay.locale, 'conflictError') };
       }
       const created: Appointment = {
@@ -497,21 +606,70 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         status: 'confirmed',
         createdAt: new Date().toISOString().slice(0, 10),
       };
-      setOverlay((prev) => ({ ...prev, customAppointments: [created, ...prev.customAppointments] }));
+      setOverlay((prev) => ({
+        ...prev,
+        customAppointments: [created, ...prev.customAppointments],
+        customNotifications: [
+          {
+            id: `nt-${Date.now()}`,
+            channel: 'email_sim',
+            category: 'appointment',
+            title: 'Xác nhận đặt lịch hẹn',
+            body: sanitizeNotificationText(`Lịch hẹn ngày ${created.date} lúc ${created.startTime} đã được xác nhận.`),
+            recipient: 'patient@demo.denhub.local',
+            read: false,
+            privacySanitized: true,
+            createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+          },
+          ...(prev.customNotifications || []),
+        ],
+      }));
       appendAudit('CREATE_APPOINTMENT', 'appointment', created.id, `Đặt lịch ${created.date} ${created.startTime}`);
+      emitDomainEvent('AppointmentCreated', 'appointment', created.id, `Đặt lịch ${created.date} ${created.startTime}`);
+      emitDomainEvent('AppointmentConfirmed', 'appointment', created.id, `Xác nhận lịch ${created.date} ${created.startTime}`);
       pushToast(t(overlay.locale, 'bookingSuccess'), 'ok');
       return { ok: true, appointment: created };
     },
-    [appendAudit, appointments, overlay.locale, pushToast],
+    [appendAudit, appointments, emitDomainEvent, overlay.locale, pushToast],
+  );
+
+  const rescheduleAppointment = useCallback(
+    (id: string, date: string, startTime: string) => {
+      const target = appointments.find((a) => a.id === id);
+      if (!target) return { ok: false, error: 'Không tìm thấy lịch hẹn.' };
+      if (
+        DentalAvailabilityService.hasSlotConflict(appointments, {
+          date,
+          startTime,
+          practitionerId: target.practitionerId,
+          chairId: target.chairId,
+          excludeId: id,
+        })
+      ) {
+        return { ok: false, error: t(overlay.locale, 'conflictError') };
+      }
+      setOverlay((prev) => ({
+        ...prev,
+        rescheduleOverrides: { ...(prev.rescheduleOverrides || {}), [id]: { date, startTime, status: 'confirmed' } },
+      }));
+      appendAudit('RESCHEDULE_APT', 'appointment', id, `Đổi lịch sang ${date} ${startTime}`);
+      emitDomainEvent('FollowUpScheduled', 'appointment', id, `Dời lịch sang ${date} ${startTime}`);
+      pushToast(`Đã đổi lịch hẹn sang ${date} ${startTime}.`, 'ok');
+      return { ok: true };
+    },
+    [appendAudit, appointments, emitDomainEvent, overlay.locale, pushToast],
   );
 
   const updateAppointmentStatus = useCallback(
     (id: string, status: AppointmentStatus) => {
       setOverlay((prev) => ({ ...prev, statusOverrides: { ...prev.statusOverrides, [id]: status } }));
       appendAudit('UPDATE_APT_STATUS', 'appointment', id, `Chuyển trạng thái sang ${status}`);
+      if (status === 'checked_in') emitDomainEvent('PatientCheckedIn', 'appointment', id, `Bệnh nhân đã check-in`);
+      if (status === 'in_chair' || status === 'in_consultation') emitDomainEvent('EncounterStarted', 'appointment', id, `Bắt đầu ca khám`);
+      if (status === 'completed') emitDomainEvent('TreatmentCompleted', 'appointment', id, `Hoàn tất buổi khám`);
       pushToast('Đã cập nhật trạng thái lịch hẹn.', 'info');
     },
-    [appendAudit, pushToast],
+    [appendAudit, emitDomainEvent, pushToast],
   );
 
   const registerPatient = useCallback(
@@ -550,9 +708,40 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [appendAudit, pushToast],
   );
 
+  const createMedicalRecord = useCallback(
+    (input: Omit<MedicalRecord, 'id' | 'version' | 'amendments' | 'signed'>) => {
+      const rec: MedicalRecord = {
+        ...input,
+        id: `mr-new-${Date.now()}`,
+        signed: false,
+        version: 1,
+        amendments: [],
+      };
+      setOverlay((prev) => ({ ...prev, customMedicalRecords: [rec, ...(prev.customMedicalRecords || [])] }));
+      appendAudit('CREATE_EHR_DRAFT', 'medical_record', rec.id, `Tạo bản nháp bệnh án ${rec.diagnosisCode}`);
+      emitDomainEvent('EncounterStarted', 'medical_record', rec.id, `Tạo hồ sơ lâm sàng nháp ${rec.diagnosisCode}`);
+      pushToast('Đã lưu bản nháp bệnh án lâm sàng.', 'ok');
+    },
+    [appendAudit, emitDomainEvent, pushToast],
+  );
+
+  const signMedicalRecord = useCallback(
+    (recordId: string) => {
+      const signedAt = new Date().toISOString();
+      setOverlay((prev) => ({
+        ...prev,
+        signedRecordIds: { ...(prev.signedRecordIds || {}), [recordId]: { signedBy: activeAccount.name, signedAt } },
+      }));
+      appendAudit('SIGN_EHR', 'medical_record', recordId, `Ký khóa bệnh án bởi ${activeAccount.name}`);
+      emitDomainEvent('ProcedureCompleted', 'medical_record', recordId, 'Bác sĩ ký khóa hồ sơ lâm sàng');
+      pushToast('Đã ký khóa bệnh án (từ giờ chỉ bổ sung phụ lục, không ghi đè).', 'ok');
+    },
+    [activeAccount.name, appendAudit, emitDomainEvent, pushToast],
+  );
+
   const amendMedicalRecord = useCallback(
     (recordId: string, reason: string, note: string) => {
-      const current = medicalRecords;
+      const current = overlay.medicalRecords.length > 0 ? overlay.medicalRecords : baseDataset.medicalRecords;
       const updated = current.map((mr) => {
         if (mr.id !== recordId) return mr;
         return {
@@ -570,11 +759,23 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ],
         };
       });
-      setOverlay((prev) => ({ ...prev, medicalRecords: updated }));
+      setOverlay((prev) => ({
+        ...prev,
+        medicalRecords: updated,
+        customMedicalRecords: (prev.customMedicalRecords || []).map((mr) =>
+          mr.id === recordId
+            ? {
+                ...mr,
+                version: mr.version + 1,
+                amendments: [...mr.amendments, { id: `am-${Date.now()}`, amendedBy: activeAccount.name, amendedAt: new Date().toISOString(), reason, note }],
+              }
+            : mr,
+        ),
+      }));
       appendAudit('AMEND_EHR', 'medical_record', recordId, `Phụ lục hồ sơ: ${reason}`);
       pushToast('Đã bổ sung phụ lục phiên bản mới (không ghi đè bản gốc).', 'ok');
     },
-    [activeAccount.name, appendAudit, medicalRecords, pushToast],
+    [activeAccount.name, appendAudit, baseDataset.medicalRecords, overlay.medicalRecords, pushToast],
   );
 
   const approveTreatmentPlan = useCallback(
@@ -582,9 +783,10 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const signedAt = new Date().toISOString().slice(0, 10);
       setOverlay((prev) => ({ ...prev, planApprovals: { ...prev.planApprovals, [planId]: { approved: true, signedAt } } }));
       appendAudit('APPROVE_PLAN', 'treatment_plan', planId, 'Bệnh nhân phê duyệt kế hoạch & ký đồng thuận');
+      emitDomainEvent('TreatmentPlanApproved', 'treatment_plan', planId, 'Phê duyệt kế hoạch điều trị và đồng thuận điện tử');
       pushToast('Đã ghi nhận phê duyệt và đồng thuận điện tử.', 'ok');
     },
-    [appendAudit, pushToast],
+    [appendAudit, emitDomainEvent, pushToast],
   );
 
   const createInvoicePayment = useCallback(
@@ -599,9 +801,10 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         invoicePayments: { ...prev.invoicePayments, [invoiceId]: { paidVnd: nextPaid, status: nextStatus } },
       }));
       appendAudit('RECORD_PAYMENT', 'invoice', invoiceId, `Thu ${amountVnd} đ qua ${method}`);
+      emitDomainEvent('PaymentConfirmed', 'invoice', invoiceId, `Thu ${amountVnd} đ (${inv.code})`);
       pushToast('Đã ghi nhận thanh toán mô phỏng vào sổ cái.', 'ok');
     },
-    [appendAudit, invoices, pushToast],
+    [appendAudit, emitDomainEvent, invoices, pushToast],
   );
 
   const adjustInventoryQty = useCallback(
@@ -617,10 +820,11 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
       setOverlay((prev) => ({ ...prev, inventoryLotsQty: { ...prev.inventoryLotsQty, [lotId]: nextQty } }));
       appendAudit('STOCK_MOVEMENT', 'inventory_lot', lotId, `${reason} (${delta >= 0 ? '+' : ''}${delta} ${lot.unit})`);
+      if (delta < 0) emitDomainEvent('InventoryConsumed', 'inventory_lot', lotId, `Xuất ${Math.abs(delta)} ${lot.unit} lô ${lot.lotNumber}`);
       pushToast(`Cập nhật tồn kho lô ${lot.lotNumber}: ${nextQty} ${lot.unit}.`, 'ok');
       return { ok: true };
     },
-    [appendAudit, inventoryLots, pushToast],
+    [appendAudit, emitDomainEvent, inventoryLots, pushToast],
   );
 
   const verifySterilization = useCallback(
@@ -640,9 +844,12 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     (orderId: string, stage: LabOrder['stage']) => {
       setOverlay((prev) => ({ ...prev, labStageOverrides: { ...prev.labStageOverrides, [orderId]: { stage } } }));
       appendAudit('LAB_STAGE', 'lab_order', orderId, `Cập nhật công đoạn Labo: ${stage}`);
+      if (stage === 'delivered' || stage === 'in_delivery' || stage === 'completed') {
+        emitDomainEvent('LabOrderDelivered', 'lab_order', orderId, `Đơn Labo chuyển sang ${stage}`);
+      }
       pushToast('Đã cập nhật tiến độ đơn Labo.', 'ok');
     },
-    [appendAudit, pushToast],
+    [appendAudit, emitDomainEvent, pushToast],
   );
 
   const createLabOrder = useCallback(
@@ -651,14 +858,15 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ...input,
         id: `lo-new-${Date.now()}`,
         code: `LAB-${Math.floor(2700 + Math.random() * 7000)}`,
-        stage: 'received',
+        stage: 'submitted',
       };
       setOverlay((prev) => ({ ...prev, customLabOrders: [order, ...prev.customLabOrders] }));
       appendAudit('CREATE_LAB_ORDER', 'lab_order', order.id, `Tạo đơn Labo ${order.code} (chỉ gửi mã BN ${order.patientCode})`);
+      emitDomainEvent('LabOrderCreated', 'lab_order', order.id, `Tạo đơn Labo ${order.code} (ẩn PII)`);
       pushToast(`Đã tạo đơn Labo ${order.code}.`, 'ok');
       return order;
     },
-    [appendAudit, pushToast],
+    [appendAudit, emitDomainEvent, pushToast],
   );
 
   const enrollCourse = useCallback(
@@ -709,6 +917,76 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const toggleLeadConsent = useCallback((leadId: string, next: boolean) => {
     setOverlay((prev) => ({ ...prev, leadConsentUpdates: { ...prev.leadConsentUpdates, [leadId]: next } }));
+  }, []);
+
+  const markNotificationRead = useCallback((id: string) => {
+    setOverlay((prev) => ({
+      ...prev,
+      readNotificationIds: (prev.readNotificationIds || []).includes(id)
+        ? prev.readNotificationIds
+        : [...(prev.readNotificationIds || []), id],
+    }));
+  }, []);
+
+  const sendNotification = useCallback(
+    (input: { channel: NotificationItem['channel']; category: NotificationItem['category']; title: string; body: string; recipient: string }) => {
+      const safeBody = input.channel === 'in_app' ? input.body : sanitizeNotificationText(input.body);
+      const item: NotificationItem = {
+        id: `nt-${Date.now()}`,
+        ...input,
+        body: safeBody,
+        read: false,
+        privacySanitized: true,
+        createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      };
+      setOverlay((prev) => ({ ...prev, customNotifications: [item, ...(prev.customNotifications || [])] }));
+      pushToast('Đã tạo thông báo mô phỏng (đã lọc dữ liệu lâm sàng nhạy cảm).', 'ok');
+    },
+    [pushToast],
+  );
+
+  const moderateReview = useCallback(
+    (id: string, status: ReviewItem['status']) => {
+      setOverlay((prev) => ({
+        ...prev,
+        reviewStatusOverrides: { ...(prev.reviewStatusOverrides || {}), [id]: status },
+      }));
+      appendAudit('MODERATE_REVIEW', 'review', id, `Kiểm duyệt đánh giá sang ${status}`);
+      pushToast('Đã cập nhật trạng thái kiểm duyệt đánh giá.', 'info');
+    },
+    [appendAudit, pushToast],
+  );
+
+  const createBranchTransfer = useCallback(
+    (input: Omit<BranchTransfer, 'id' | 'code' | 'status' | 'createdAt'>) => {
+      const trf: BranchTransfer = {
+        ...input,
+        id: `trf-${Date.now()}`,
+        code: `TR-2026-${Math.floor(100 + Math.random() * 899)}`,
+        status: 'requested',
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setOverlay((prev) => ({ ...prev, customTransfers: [trf, ...(prev.customTransfers || [])] }));
+      appendAudit('CREATE_TRANSFER', 'branch_transfer', trf.id, `Yêu cầu điều chuyển ${trf.code}: ${trf.itemName}`);
+      pushToast(`Đã tạo phiếu điều chuyển liên chi nhánh ${trf.code}.`, 'ok');
+    },
+    [appendAudit, pushToast],
+  );
+
+  const advanceBranchTransfer = useCallback(
+    (id: string, next: BranchTransfer['status']) => {
+      setOverlay((prev) => ({
+        ...prev,
+        transferStatusOverrides: { ...(prev.transferStatusOverrides || {}), [id]: next },
+      }));
+      appendAudit('ADVANCE_TRANSFER', 'branch_transfer', id, `Điều chuyển sang trạng thái ${next}`);
+      pushToast('Đã cập nhật trạng thái điều chuyển kho.', 'info');
+    },
+    [appendAudit, pushToast],
+  );
+
+  const setActiveBranchId = useCallback((branchId: string | null) => {
+    setOverlay((prev) => ({ ...prev, activeBranchId: branchId }));
   }, []);
 
   const claimVoucher = useCallback(
@@ -769,6 +1047,13 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     jobs,
     insuranceClaims,
     auditLogs,
+    financialSeriesLive,
+    notifications,
+    reviews,
+    branchTransfers,
+    domainEvents,
+    activeBranchId: overlay.activeBranchId,
+    setActiveBranchId,
     favorites: overlay.favorites,
     toggleFavorite,
     compareIds: overlay.compareIds,
@@ -779,9 +1064,12 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     updateCartQty,
     checkoutCart,
     bookAppointment,
+    rescheduleAppointment,
     updateAppointmentStatus,
     registerPatient,
     saveToothObservation,
+    createMedicalRecord,
+    signMedicalRecord,
     amendMedicalRecord,
     approveTreatmentPlan,
     createInvoicePayment,
@@ -794,6 +1082,11 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     applyJob,
     reviewInsuranceClaim,
     toggleLeadConsent,
+    markNotificationRead,
+    sendNotification,
+    moderateReview,
+    createBranchTransfer,
+    advanceBranchTransfer,
     claimVoucher,
     claimedVouchers: overlay.claimedVouchers,
     toggleFeatureFlag,
