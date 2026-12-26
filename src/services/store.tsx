@@ -3,6 +3,7 @@ import { buildDeterministicDataset, type DenhubDataset } from '../data/seedData'
 import { t, type TranslationKeys } from '../i18n/translations';
 import { calcInvoiceTotals, createIdempotencyKey, sanitizeNotificationText } from './adapters';
 import { DentalAvailabilityService } from './geo/availabilityService';
+import { signOutFromSupabase } from './supabaseAuth';
 import type {
   Appointment,
   AppointmentStatus,
@@ -1313,8 +1314,9 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const lockSession = useCallback(() => {
+    void signOutFromSupabase();
     setSessionLocked(true);
-    appendAudit('SESSION_LOCKED', 'auth', activeAccount.id, 'Phiên làm việc đã khóa / hết hạn an toàn');
+    appendAudit('SESSION_LOCKED', 'auth', activeAccount.id, 'Phiên làm việc đã khóa / đăng xuất an toàn');
   }, [activeAccount.id, appendAudit]);
 
   const unlockSession = useCallback(() => {

@@ -1,6 +1,8 @@
 # DENHUB Database Schema Overview (V1.0.0-RC / SMP 07–08)
 
-SQL migrations prepared in `supabase/migrations/`:
+**Authoritative single-transaction setup script for fresh Supabase projects**: `supabase/DENHUB_PRODUCTION_SETUP.sql` (consolidates `001–006` + master data only, resolves conflicts in `notifications`, `purchase_orders`, `loyalty_transactions`, and `system_settings`, enables RLS on every `public` table, links `auth.users` trigger, and enforces strict private Storage bucket access).
+
+Individual historical SQL migrations kept for traceability in `supabase/migrations/`:
 1. `001_denhub_schema.sql` — Core multi-tenant tables, booking exclusion constraints, non-negative stock checks, RLS baseline.
 2. `002_denhub_geo_postgis.sql` — PostGIS spatial columns & indexes for Smart Map GEO 360 discovery.
 3. `003_denhub_v2_workflows.sql` — Extended appointment statuses (11 states), 10-stage Lab workflow, communications, reviews moderation.

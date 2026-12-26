@@ -3,6 +3,14 @@ import { z } from 'zod';
 import { ShieldCheck, CheckCircle2, AlertCircle, UserPlus, LogIn, KeyRound } from 'lucide-react';
 import { useDenhub } from '../../services/store';
 import { validateRegistrationRole } from '../../services/productionContracts';
+import {
+  isSupabaseAuthConfigured,
+  getInMemoryAuthSession,
+  signUpWithSupabase,
+  signInWithSupabase,
+  signOutFromSupabase,
+  requestPasswordReset,
+} from '../../services/supabaseAuth';
 import { Button, SectionHeading } from '../../components/ui/Primitives';
 import type { RoleId } from '../../types/denhub';
 
@@ -27,7 +35,7 @@ const ROLE_OPTIONS: { id: RoleId; label: string; verifyNote: string }[] = [
 type AuthTab = 'register' | 'signin' | 'reset';
 
 export const OnboardingPage: React.FC = () => {
-  const { envMode, navigate, pushToast } = useDenhub();
+  const { envMode, locale, navigate, pushToast } = useDenhub();
   const [tab, setTab] = useState<AuthTab>('register');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -36,11 +44,14 @@ export const OnboardingPage: React.FC = () => {
   const [organizationName, setOrganizationName] = useState('');
   const [licenseRef, setLicenseRef] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [submittedState, setSubmittedState] = useState<null | { email: string; role: string; requiresVerification: boolean }>(null);
+  const [busy, setBusy] = useState(false);
+  const [sessionEmail, setSessionEmail] = useState<string | null>(() => getInMemoryAuthSession().user?.email || null);
+  const [submittedState, setSubmittedState] = useState<null | { email: string; role: string; requiresVerification: boolean; live: boolean }>(null);
+  const supabaseReady = isSupabaseAuthConfigured();
 
   const selectedMeta = ROLE_OPTIONS.find((r) => r.id === role) || ROLE_OPTIONS[0];
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     const roleCheck = validateRegistrationRole(role);
@@ -60,34 +71,85 @@ export const OnboardingPage: React.FC = () => {
       setErrorMsg(parsed.error.issues[0]?.message || 'Thông tin đăng ký chưa hợp lệ.');
       return;
     }
-    if (envMode === 'PRODUCTION') {
-      setErrorMsg('Chưa kết nối Supabase Auth thật. Không thể tạo tài khoản khi thiếu cấu hình PRODUCTION.');
+    if (supabaseReady) {
+      setBusy(true);
+      const res = await signUpWithSupabase(parsed.data.email, parsed.data.password, parsed.data.fullName, locale);
+      setBusy(false);
+      if (!res.ok) {
+        setErrorMsg(res.error || 'Đăng ký Supabase thất bại.');
+        return;
+      }
+      setSessionEmail(res.requiresEmailVerification ? null : res.user?.email || null);
+      setSubmittedState({
+        email: parsed.data.email,
+        role: selectedMeta.label,
+        requiresVerification: roleCheck.requiresVerification || Boolean(res.requiresEmailVerification),
+        live: true,
+      });
+      pushToast('Đã gửi yêu cầu đăng ký tới Supabase Auth.', 'ok');
       return;
     }
-    setSubmittedState({ email: parsed.data.email, role: selectedMeta.label, requiresVerification: roleCheck.requiresVerification });
+    if (envMode === 'PRODUCTION') {
+      setErrorMsg('Chưa cấu hình VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY. Không thể tạo tài khoản khi thiếu cấu hình PRODUCTION.');
+      return;
+    }
+    setSubmittedState({ email: parsed.data.email, role: selectedMeta.label, requiresVerification: roleCheck.requiresVerification, live: false });
     pushToast('Đã mô phỏng gửi email xác minh (DEMO — chưa gửi email thật).', 'info');
   };
 
-  const handleSignIn = (e: React.FormEvent) => {
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     if (!email.includes('@') || password.length < 6) {
       setErrorMsg('Vui lòng nhập email hợp lệ và mật khẩu tối thiểu 6 ký tự.');
       return;
     }
+    if (supabaseReady) {
+      setBusy(true);
+      const res = await signInWithSupabase(email, password);
+      setBusy(false);
+      if (!res.ok) {
+        setErrorMsg(res.error || 'Đăng nhập thất bại.');
+        return;
+      }
+      setSessionEmail(res.user?.email || email);
+      pushToast('Đăng nhập Supabase Auth thành công.', 'ok');
+      return;
+    }
     if (envMode === 'PRODUCTION') {
-      setErrorMsg('Cần cấu hình Supabase Auth trước khi đăng nhập trong chế độ PRODUCTION.');
+      setErrorMsg('Cần cấu hình VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY trước khi đăng nhập trong chế độ PRODUCTION.');
       return;
     }
     pushToast('Đăng nhập DEMO thành công (chưa kết nối Supabase Auth).', 'ok');
     navigate(role === 'patient' ? '/account' : '/workspace/clinic');
   };
 
-  const handleReset = (e: React.FormEvent) => {
+  const handleSignOut = async () => {
+    await signOutFromSupabase();
+    setSessionEmail(null);
+    pushToast('Đã đăng xuất và xóa phiên trong bộ nhớ.', 'info');
+  };
+
+  const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     if (!email.includes('@')) {
       setErrorMsg('Vui lòng nhập email hợp lệ.');
+      return;
+    }
+    if (supabaseReady) {
+      setBusy(true);
+      const res = await requestPasswordReset(email);
+      setBusy(false);
+      if (!res.ok) {
+        setErrorMsg(res.error || 'Không thể gửi email đặt lại mật khẩu.');
+        return;
+      }
+      pushToast('Đã gửi liên kết đặt lại mật khẩu qua Supabase Auth.', 'ok');
+      return;
+    }
+    if (envMode === 'PRODUCTION') {
+      setErrorMsg('Cần cấu hình Supabase Auth trước khi đặt lại mật khẩu.');
       return;
     }
     pushToast('Đã mô phỏng yêu cầu đặt lại mật khẩu (không gửi email thật trong DEMO).', 'info');
@@ -100,11 +162,20 @@ export const OnboardingPage: React.FC = () => {
         subtitle="Một hệ thống định danh duy nhất cho 6 nhóm đối tượng. Quyền Quản trị viên (Admin) tuyệt đối không cho phép tự đăng ký."
       />
 
+      {sessionEmail && (
+        <div className="bg-[#E9F7F1] border border-[#B7E4CF] rounded-md p-3.5 text-xs text-[#117A54] flex items-center justify-between gap-3">
+          <span>Đã xác thực phiên Supabase (lưu trong bộ nhớ): <strong>{sessionEmail}</strong></span>
+          <Button size="sm" variant="secondary" onClick={handleSignOut}>Đăng xuất</Button>
+        </div>
+      )}
+
       <div className="bg-[#FFF8EB] border border-[#F2D399] rounded-md p-3.5 text-xs text-[#7A4404] flex items-start gap-2.5">
         <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
         <div>
-          <strong>Trạng thái hiện tại: {envMode} (chưa nối Supabase Auth live).</strong>{' '}
-          Các biểu mẫu đã áp dụng Zod validation, chặn tự đăng ký Admin và yêu cầu xác minh chuyên môn đối với bác sĩ/cơ sở y tế; email xác minh và phiên Supabase thật chỉ hoạt động sau bước cấu hình `One-Time Setup`.
+          <strong>
+            Trạng thái kết nối Supabase Auth: {supabaseReady ? 'ĐÃ CẤU HÌNH (Live REST)' : `${envMode} (chưa nối VITE_SUPABASE_URL)`}.
+          </strong>{' '}
+          Các biểu mẫu đã áp dụng Zod validation, chặn tự đăng ký Admin, không lưu access token vào localStorage và yêu cầu xác minh chuyên môn đối với bác sĩ/cơ sở y tế.
         </div>
       </div>
 
@@ -140,12 +211,16 @@ export const OnboardingPage: React.FC = () => {
           {submittedState ? (
             <div className="py-6 text-center space-y-3">
               <CheckCircle2 className="w-10 h-10 text-[#117A54] mx-auto" />
-              <h2 className="text-base font-bold text-[#0F2233]">Đã ghi nhận hồ sơ đăng ký (DEMO)</h2>
+              <h2 className="text-base font-bold text-[#0F2233]">
+                Đã ghi nhận hồ sơ đăng ký ({submittedState.live ? 'Supabase Auth' : 'DEMO'})
+              </h2>
               <p className="text-xs text-[#3E5163] max-w-md mx-auto">
                 Email: <span className="font-mono font-medium">{submittedState.email}</span> · Nhóm: <strong>{submittedState.role}</strong>.
                 {submittedState.requiresVerification
                   ? ' Tài khoản đang ở trạng thái chờ xác minh chuyên môn (pending_verification) — chưa được cấp quyền xem hồ sơ bệnh nhân.'
-                  : ' Chờ xác minh email qua Supabase Auth khi kết nối dịch vụ thật.'}
+                  : submittedState.live
+                    ? ' Vui lòng kiểm tra email để hoàn tất xác minh qua Supabase Auth.'
+                    : ' Chờ xác minh email qua Supabase Auth khi kết nối dịch vụ thật.'}
               </p>
               <div className="flex justify-center gap-2 pt-2">
                 <Button size="sm" onClick={() => setSubmittedState(null)}>Đăng ký hồ sơ khác</Button>
@@ -203,7 +278,9 @@ export const OnboardingPage: React.FC = () => {
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-[#5D6F80]">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#0B4F54]" /> Quyền Admin hệ thống chỉ cấp nội bộ, không thể tự đăng ký.
                 </span>
-                <Button type="submit" size="sm">Tạo tài khoản & gửi xác minh</Button>
+                <Button type="submit" size="sm" disabled={busy}>
+                  {busy ? 'Đang gửi...' : 'Tạo tài khoản & gửi xác minh'}
+                </Button>
               </div>
             </form>
           ) : tab === 'signin' ? (
@@ -216,7 +293,9 @@ export const OnboardingPage: React.FC = () => {
                 <label className="block font-medium text-[#0F2233] mb-1">Mật khẩu</label>
                 <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required className="w-full h-9 px-3 border border-[#D6E2E4] rounded-md" />
               </div>
-              <Button type="submit" size="sm" className="w-full">Đăng nhập</Button>
+              <Button type="submit" size="sm" className="w-full" disabled={busy}>
+                {busy ? 'Đang đăng nhập...' : 'Đăng nhập'}
+              </Button>
             </form>
           ) : (
             <form onSubmit={handleReset} className="max-w-sm space-y-4 text-xs">
@@ -224,7 +303,9 @@ export const OnboardingPage: React.FC = () => {
                 <label className="block font-medium text-[#0F2233] mb-1">Email đã đăng ký</label>
                 <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="w-full h-9 px-3 border border-[#D6E2E4] rounded-md" placeholder="you@domain.example" />
               </div>
-              <Button type="submit" size="sm" className="w-full">Gửi liên kết đặt lại mật khẩu</Button>
+              <Button type="submit" size="sm" className="w-full" disabled={busy}>
+                {busy ? 'Đang gửi...' : 'Gửi liên kết đặt lại mật khẩu'}
+              </Button>
             </form>
           )}
         </div>
