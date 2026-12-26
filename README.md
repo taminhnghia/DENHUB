@@ -23,15 +23,16 @@ DENHUB is a unified, multi-tenant, multi-branch dental ecosystem platform runnin
 ```bash
 npm install
 npm run dev      # Local dev server (port 3000)
-npm test         # Automated unit & security boundary suite (17 PASS, 0 FAIL)
+npm test         # Automated unit & security boundary suite (21 PASS, 0 FAIL)
 npm run lint     # TypeScript type check (tsc --noEmit)
 npm run build    # Production Vite build (dist/)
 ```
 
 ## Release Documentation
 - `ARCHITECTURE.md` · `FEATURE_MATRIX.md` · `DEMO_ACCOUNTS.md` · `DATABASE_SCHEMA.md`
-- `ENVIRONMENT_MATRIX.md` · `SERVICE_SETUP_GUIDE.md` · `DEPLOYMENT_GUIDE.md`
-- `SECURITY_REPORT.md` · `CUSTOMER_ZERO_REPORT.md` · `TEST_REPORT.md` · `GO_LIVE_CHECKLIST.md` · `CHANGELOG.md`
+- `ENVIRONMENT_MATRIX.md` · `SERVICE_SETUP_GUIDE.md` · `DEPLOYMENT_GUIDE.md` · `SETUP_STATUS.md`
+- `SECURITY_REPORT.md` · `CUSTOMER_ZERO_REPORT.md` · `TEST_REPORT.md` · `GO_LIVE_CHECKLIST.md`
+- `PRODUCTION_BLOCKERS.md` · `RELEASE_NOTES.md` · `CHANGELOG.md`
 
 ## Honest Demo vs Production Notice
-This **DENHUB V6.0.0-RC1** release candidate runs in **DEMO** mode with synthetic data only. Live Supabase Auth/Postgres/RLS, PayOS HMAC webhooks, SMTP/Resend, SMS/Zalo ZNS, DICOM/STL viewers, statutory e-Invoice, live Routing API, Playwright browser E2E, and live Vercel deployment are **not** connected or executed inside this sandbox.
+This **DENHUB V1.0.0-RC (SMP 07–08)** build runs in **DEMO** mode with synthetic data only. Live Supabase Auth/Postgres/RLS, PayOS HMAC webhooks, SMTP/Resend, SMS/Zalo ZNS, DICOM/STL viewers, statutory e-Invoice, live Routing API, Playwright browser E2E, and live Vercel deployment are **not** connected or executed inside this sandbox.

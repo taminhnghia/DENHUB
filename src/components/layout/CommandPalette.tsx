@@ -24,6 +24,7 @@ export const CommandPalette: React.FC = () => {
       { group: 'Trang công khai', label: tr('promotions'), path: '/promotions' },
       { group: 'Trang công khai', label: tr('membership'), path: '/membership' },
       { group: 'Trang công khai', label: 'DENHUB Smart Tools (DT01–DT20)', path: '/tools' },
+      { group: 'Trang công khai', label: 'Đăng ký & Xác thực tài khoản', path: '/onboarding' },
       { group: 'Trang công khai', label: tr('navAccount'), path: '/account' },
       { group: 'Không gian điều hành', label: tr('wsClinic'), path: '/workspace/clinic' },
       { group: 'Không gian điều hành', label: 'Trung tâm lâm sàng (3-Panel Cockpit)', path: '/workspace/clinical-command' },
@@ -44,6 +45,7 @@ export const CommandPalette: React.FC = () => {
       { group: 'Không gian điều hành', label: tr('wsBi'), path: '/workspace/bi' },
       { group: 'Không gian điều hành', label: 'GEO & Connect Control Center', path: '/workspace/geo' },
       { group: 'Không gian điều hành', label: 'DENHUB 360 & Customer Zero (12 phân hệ)', path: '/workspace/customer-zero' },
+      { group: 'Không gian điều hành', label: 'System Setup Wizard (Admin)', path: '/admin/system/setup' },
       { group: 'Không gian điều hành', label: tr('wsMasterData'), path: '/workspace/master-data' },
       { group: 'Không gian điều hành', label: tr('wsAdmin'), path: '/workspace/admin' },
     ];

@@ -26,6 +26,7 @@ const PromotionsPage = lazy(() => import('./pages/public/CommunityPages').then((
 const MembershipPage = lazy(() => import('./pages/public/CommunityPages').then((m) => ({ default: m.MembershipPage })));
 const PatientAccountPage = lazy(() => import('./pages/public/PatientAccountPage').then((m) => ({ default: m.PatientAccountPage })));
 const SmartToolsPage = lazy(() => import('./pages/public/SmartToolsPage').then((m) => ({ default: m.SmartToolsPage })));
+const OnboardingPage = lazy(() => import('./pages/public/OnboardingPage').then((m) => ({ default: m.OnboardingPage })));
 
 // Lazy-loaded workspace business pages
 const ClinicOSPage = lazy(() => import('./pages/workspace/ClinicOSPage').then((m) => ({ default: m.ClinicOSPage })));
@@ -49,6 +50,7 @@ const Chain360Page = lazy(() => import('./pages/workspace/Chain360Page').then((m
 const CommunicationsPage = lazy(() => import('./pages/workspace/CommunicationsPage').then((m) => ({ default: m.CommunicationsPage })));
 const ClinicalCommandPage = lazy(() => import('./pages/workspace/ClinicalCommandPage').then((m) => ({ default: m.ClinicalCommandPage })));
 const CustomerZeroPage = lazy(() => import('./pages/workspace/CustomerZeroPage').then((m) => ({ default: m.CustomerZeroPage })));
+const SystemSetupPage = lazy(() => import('./pages/workspace/SystemSetupPage').then((m) => ({ default: m.SystemSetupPage })));
 
 const RouteFallback: React.FC = () => (
   <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-10 space-y-4" aria-busy="true" aria-label="Đang tải phân hệ">
@@ -99,7 +101,7 @@ const RouterView: React.FC = () => {
 
   const path = route.length > 1 && route.endsWith('/') ? route.slice(0, -1) : route;
   const cleanPath = path.split('?')[0];
-  const isWorkspace = cleanPath === '/workspace' || cleanPath.startsWith('/workspace/');
+  const isWorkspace = cleanPath === '/workspace' || cleanPath.startsWith('/workspace/') || cleanPath === '/admin/system/setup';
 
   const renderWorkspace = () => {
     switch (cleanPath) {
@@ -147,6 +149,8 @@ const RouterView: React.FC = () => {
         return <CommunicationsPage />;
       case '/workspace/customer-zero':
         return <CustomerZeroPage />;
+      case '/admin/system/setup':
+        return <SystemSetupPage />;
       default:
         return <ClinicOSPage />;
     }
@@ -170,6 +174,7 @@ const RouterView: React.FC = () => {
     if (cleanPath === '/membership') return <MembershipPage />;
     if (cleanPath === '/account') return <PatientAccountPage />;
     if (cleanPath === '/tools') return <SmartToolsPage />;
+    if (cleanPath === '/onboarding' || cleanPath === '/register' || cleanPath === '/login') return <OnboardingPage />;
 
     return (
       <div className="max-w-md mx-auto px-4 py-20 text-center">

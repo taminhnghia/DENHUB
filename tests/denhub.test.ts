@@ -15,6 +15,15 @@ import {
   validatePayosRequest,
   reconcilePayosWebhook,
 } from '../src/services/payments/payosAdapter';
+import {
+  PRIVATE_MEDICAL_BUCKETS,
+  PUBLIC_ASSET_BUCKETS,
+  validateRegistrationRole,
+  validateMedicalUpload,
+  EMAIL_TEMPLATES,
+  renderSafeEmail,
+  evaluateProductionConfig,
+} from '../src/services/productionContracts';
 
 let passed = 0;
 let failed = 0;
@@ -261,6 +270,73 @@ test('Loyalty ledger contract: append-only sum prevents negative balance', () =>
   assert.equal(balance, 400);
   assert.equal(balance - 500 >= 0, false);
   assert.equal(balance - 150 >= 0, true);
+});
+
+// 9. SMP 07-08 Onboarding, Storage, Email & Fail-Closed Production Tests
+test('Onboarding: blocks Admin self-registration and enforces verification for clinical/B2B roles', () => {
+  assert.equal(validateRegistrationRole('platform_admin').allowed, false);
+  assert.equal(validateRegistrationRole('super_admin').allowed, false);
+  assert.equal(validateRegistrationRole('admin').allowed, false);
+
+  const pt = validateRegistrationRole('patient');
+  assert.equal(pt.allowed, true);
+  assert.equal(pt.requiresVerification, false);
+
+  for (const r of ['dentist', 'clinic_owner', 'supplier', 'lab_manager', 'instructor']) {
+    const res = validateRegistrationRole(r);
+    assert.equal(res.allowed, true);
+    assert.equal(res.requiresVerification, true);
+  }
+});
+
+test('Storage: enforces 6 private + 3 public buckets, blocks patient files in public buckets, validates MIME & size', () => {
+  assert.equal(PRIVATE_MEDICAL_BUCKETS.length, 6);
+  assert.equal(PUBLIC_ASSET_BUCKETS.length, 3);
+
+  const leaked = validateMedicalUpload('marketing-assets', 'application/pdf', 1024, true);
+  assert.equal(leaked.ok, false);
+
+  const goodPrivate = validateMedicalUpload('xray-images', 'application/dicom', 1024 * 1024, true);
+  assert.equal(goodPrivate.ok, true);
+  assert.equal(goodPrivate.requiresSignedUrl, true);
+
+  const badType = validateMedicalUpload('patient-documents', 'application/x-msdownload', 1024, true);
+  assert.equal(badType.ok, false);
+
+  const tooBig = validateMedicalUpload('patient-documents', 'application/pdf', 30 * 1024 * 1024, true);
+  assert.equal(tooBig.ok, false);
+});
+
+test('Email templates: defines 10 safe templates and redacts clinical details from dynamic notes', () => {
+  assert.equal(Object.keys(EMAIL_TEMPLATES).length, 10);
+  const mail = renderSafeEmail('appointment_reminder', 'Mã K02.1 dị ứng: Penicillin');
+  assert.equal(mail.privacySanitized, true);
+  assert.equal(mail.body.includes('K02.1'), false);
+  assert.equal(mail.body.includes('Penicillin'), false);
+});
+
+test('Production config validator: fails closed when required secrets are missing or placeholders', () => {
+  const missing = evaluateProductionConfig({
+    VITE_APP_ENV: 'PRODUCTION',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://YOUR_PROD_PROJECT.supabase.co',
+  });
+  assert.equal(missing.mode, 'PRODUCTION');
+  assert.equal(missing.readyForProduction, false);
+  assert.ok(missing.missingRequired.length >= 7);
+
+  const configured = evaluateProductionConfig({
+    VITE_APP_ENV: 'PRODUCTION',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://abc.supabase.co',
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon-real',
+    DATABASE_URL: 'postgresql://prod/db',
+    SUPABASE_SERVICE_ROLE_KEY: 'srv-real',
+    SUPABASE_STORAGE_BUCKET_MEDICAL: 'denhub-medical-private',
+    PAYOS_CLIENT_ID: 'client-real',
+    PAYOS_API_KEY: 'api-real',
+    PAYOS_CHECKSUM_KEY: 'chk-real',
+  });
+  assert.equal(configured.readyForProduction, true);
+  assert.equal(configured.missingRequired.length, 0);
 });
 
 console.log(`\nSummary: ${passed} PASS, ${failed} FAIL`);

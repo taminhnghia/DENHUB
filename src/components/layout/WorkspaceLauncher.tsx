@@ -48,6 +48,8 @@ const LAUNCHER_ITEMS: LauncherItem[] = [
   { id: 'geo', label: 'GEO 360', sub: 'Bản đồ & Connect API', route: '/workspace/geo', icon: MapPin },
   { id: 'comms', label: 'Thông báo', sub: 'Trung tâm liên lạc', route: '/workspace/communications', icon: Bell },
   { id: 'czero', label: 'Customer Zero', sub: '12 phân hệ & nghiệm thu', route: '/workspace/customer-zero', icon: CheckSquare },
+  { id: 'onboarding', label: 'Đăng ký / Xác thực', sub: '6 nhóm đối tượng', route: '/onboarding', icon: User },
+  { id: 'setup', label: 'Thiết lập hệ thống', sub: 'One-Time Setup Wizard', route: '/admin/system/setup', icon: Shield },
   { id: 'admin', label: 'Quản trị nền tảng', sub: 'RBAC, kiểm toán & flags', route: '/workspace/admin', icon: Lock },
 ];
 

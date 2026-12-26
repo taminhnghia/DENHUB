@@ -1,10 +1,10 @@
-# Test Report — DENHUB V6.0.0-RC1
+# Test Report — DENHUB V1.0.0-RC (SMP 07–08)
 
 Verification summary distinguishing real executed results from unrun/blocked checks:
 
 | Category | Status | Details |
 | --- | --- | --- |
-| Automated Unit, Integrity & Security Suite (`npm test` → `tsx tests/denhub.test.ts`) | **PASS** | **17 PASS, 0 FAIL** (exit code 0) |
+| Automated Unit, Integrity & Security Suite (`npm test` → `tsx tests/denhub.test.ts`) | **PASS** | **21 PASS, 0 FAIL** (exit code 0) |
 | TypeScript Type Check (`npm run lint` / `tsc --noEmit`) | **PASS** | Completed with zero errors via `lint_applet` |
 | Production Bundle (`npm run build` / Vite with route lazy splitting) | **PASS** | Build succeeded via `compile_applet` |
 | Localization Parity (`src/i18n/translations.ts`) | **PASS** | 90 typed keys enforced via `Record<Locale, TranslationKeys>` across `vi`, `en`, `zh-CN`, `ja`, `ko`, `es` |
@@ -31,3 +31,7 @@ Verification summary distinguishing real executed results from unrun/blocked che
 15. `PASS` PayOS adapter: validates payment requests (blocks `javascript:` URLs) & sorts canonical query keys.
 16. `PASS` PayOS webhook reconciliation: fails closed without HMAC verification, blocks duplicates, handles cancellation, settles exact matches.
 17. `PASS` Loyalty ledger contract: append-only sum prevents negative balance.
+18. `PASS` Onboarding anti-admin guard: blocks `platform_admin`/`super_admin`/`admin` self-registration; requires verification for clinical/B2B roles.
+19. `PASS` Storage guard: 6 private + 3 public buckets exact; blocks patient files in public buckets; validates MIME types and size limits.
+20. `PASS` Email templates: 10 templates defined and `renderSafeEmail` redacts clinical codes/allergies from dynamic notes.
+21. `PASS` Production config validator: `evaluateProductionConfig` fails closed on missing/placeholder keys.

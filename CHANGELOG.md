@@ -1,5 +1,13 @@
 # Changelog
 
+## V1.0.0-RC (SMP 07–08) — 2026-12-26 (One-Time Setup & Go Live Readiness)
+- **Onboarding & Authentication Portal (`/onboarding`, `/register`, `/login`)**: 6 registration cohorts (`patient`, `dentist`, `clinic_owner`, `supplier`, `lab_manager`, `instructor`), Zod validation, sign-in/reset flows, verification queue notice for clinical/B2B roles, and strict anti-admin self-registration guard.
+- **Admin System Setup Wizard (`/admin/system/setup`)**: Platform Admin-only readiness dashboard covering 11 services (`CONNECTED`, `NOT CONFIGURED`, `ERROR`, `OPTIONAL`, `VERIFICATION REQUIRED`), 6-step setup flow, bucket architecture overview, and zero secret exposure.
+- **Production Contracts (`src/services/productionContracts.ts`)**: Medical storage upload validation (6 private + 3 public buckets, MIME/size guards, signed URL enforcement), 10 PII-redacted email templates, and fail-closed `evaluateProductionConfig`.
+- **Database Migration & Production Seed**: Added `supabase/migrations/006_denhub_v1_storage_onboarding.sql` (onboarding applications, file access audit log, 9 Storage buckets, deny-anon RLS) and `supabase/seed_master_only.sql` (0 demo rows on fresh production DB).
+- **One-Time Vercel Template & Handover**: Added `.env.vercel.import.example` (9 config groups, placeholders only), `SETUP_STATUS.md`, `PRODUCTION_BLOCKERS.md`, and `RELEASE_NOTES.md`.
+- **Verification (`tests/denhub.test.ts`)**: Expanded from 17 to **21 PASS, 0 FAIL** automated checks.
+
 ## V6.0.0-RC1 — 2026-12-26 (Final Engineering & Release Candidate)
 - **Bug & Security Remediation**:
   - Fixed `checkoutCart` in `src/services/store.tsx` to resolve custom user-created marketplace products instead of only `baseDataset.marketplaceProducts`.

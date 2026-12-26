@@ -121,6 +121,7 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
         { path: '/workspace/geo', label: 'GEO & Connect Map', icon: MapPin },
         { path: '/workspace/master-data', label: tr('wsMasterData'), icon: Database },
         { path: '/workspace/admin', label: tr('wsAdmin'), icon: Lock },
+        { path: '/admin/system/setup', label: 'Thiết lập hệ thống', icon: Wrench },
       ],
     },
   ];

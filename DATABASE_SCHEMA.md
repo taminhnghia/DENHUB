@@ -1,4 +1,4 @@
-# DENHUB Database Schema Overview (V6.0.0-RC1)
+# DENHUB Database Schema Overview (V1.0.0-RC / SMP 07–08)
 
 SQL migrations prepared in `supabase/migrations/`:
 1. `001_denhub_schema.sql` — Core multi-tenant tables, booking exclusion constraints, non-negative stock checks, RLS baseline.
@@ -6,6 +6,9 @@ SQL migrations prepared in `supabase/migrations/`:
 3. `003_denhub_v2_workflows.sql` — Extended appointment statuses (11 states), 10-stage Lab workflow, communications, reviews moderation.
 4. `004_denhub_v3_clinical_tools.sql` — Periodontal charts, granular consent records, non-destructive correction requests, SaaS plan tiers.
 5. `005_denhub_v6_supply_loyalty.sql` — `supplier_rfqs`, `purchase_orders`, append-only `loyalty_transactions`, and `payment_webhook_events` (idempotency) with RLS.
+6. `006_denhub_v1_storage_onboarding.sql` — `onboarding_applications` (anti-admin guard), `file_access_audit_logs`, and 9 Storage buckets (6 private medical + 3 public asset) with RLS.
+
+Production master-only seed: `supabase/seed_master_only.sql` (keeps clinics/patients/appointments/invoices at `0` rows on fresh production DB).
 
 ```text
 organizations (30 demo) 1──* branches (60 demo) 1──* chairs
