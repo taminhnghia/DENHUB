@@ -939,7 +939,14 @@ AS $$
             public.safe_uuid((storage.foldername(p_object_name))[1]),
             ARRAY['dentist','dental_assistant','clinic_owner','clinic_manager','chain_admin']
           )
-          OR public.is_patient_owner(public.safe_uuid((storage.foldername(p_object_name))[2]))
+          OR (
+            public.is_patient_owner(public.safe_uuid((storage.foldername(p_object_name))[2]))
+            AND EXISTS (
+              SELECT 1 FROM public.patients p
+              WHERE p.id = public.safe_uuid((storage.foldername(p_object_name))[2])
+                AND p.organization_id = public.safe_uuid((storage.foldername(p_object_name))[1])
+            )
+          )
         )
       )
     );
@@ -1009,7 +1016,10 @@ CREATE POLICY orgs_admin_write ON public.organizations FOR ALL USING (public.is_
 CREATE POLICY org_members_read_scope ON public.organization_members FOR SELECT USING (user_id = auth.uid() OR public.has_org_role(organization_id, ARRAY['clinic_owner','clinic_manager','chain_admin']));
 CREATE POLICY org_members_manage_scope ON public.organization_members FOR ALL
   USING (public.has_org_role(organization_id, ARRAY['clinic_owner','chain_admin']))
-  WITH CHECK (role_id NOT IN ('platform_admin','super_admin') OR public.is_platform_admin());
+  WITH CHECK (
+    public.has_org_role(organization_id, ARRAY['clinic_owner','chain_admin'])
+    AND (role_id NOT IN ('platform_admin','super_admin') OR public.is_platform_admin())
+  );
 
 CREATE POLICY branches_read_public_or_member ON public.branches FOR SELECT USING (verified = TRUE OR public.is_org_member(organization_id));
 CREATE POLICY branches_write_owner ON public.branches FOR ALL USING (public.has_org_role(organization_id, ARRAY['clinic_owner','clinic_manager','chain_admin'])) WITH CHECK (public.has_org_role(organization_id, ARRAY['clinic_owner','clinic_manager','chain_admin']));
@@ -1042,10 +1052,25 @@ CREATE POLICY credentials_owner_read ON public.practitioner_credentials FOR SELE
 );
 CREATE POLICY credentials_admin_write ON public.practitioner_credentials FOR ALL USING (public.is_platform_admin());
 
--- Appointments
-CREATE POLICY appointments_scoped ON public.appointments FOR ALL USING (
+-- Appointments (patients can read & book their own; only clinic staff can modify/delete)
+CREATE POLICY appointments_read_scoped ON public.appointments FOR SELECT USING (
   public.is_patient_owner(patient_id)
   OR public.has_org_role(organization_id, ARRAY['dentist','dental_assistant','receptionist','treatment_coordinator','clinic_manager','clinic_owner','branch_manager','chain_admin'])
+);
+CREATE POLICY appointments_insert_scoped ON public.appointments FOR INSERT WITH CHECK (
+  (
+    public.is_patient_owner(patient_id)
+    AND EXISTS (SELECT 1 FROM public.patients p WHERE p.id = appointments.patient_id AND p.organization_id = appointments.organization_id)
+  )
+  OR public.has_org_role(organization_id, ARRAY['dentist','receptionist','treatment_coordinator','clinic_manager','clinic_owner','branch_manager','chain_admin'])
+);
+CREATE POLICY appointments_staff_manage ON public.appointments FOR UPDATE USING (
+  public.has_org_role(organization_id, ARRAY['dentist','dental_assistant','receptionist','treatment_coordinator','clinic_manager','clinic_owner','branch_manager','chain_admin'])
+) WITH CHECK (
+  public.has_org_role(organization_id, ARRAY['dentist','dental_assistant','receptionist','treatment_coordinator','clinic_manager','clinic_owner','branch_manager','chain_admin'])
+);
+CREATE POLICY appointments_staff_delete ON public.appointments FOR DELETE USING (
+  public.has_org_role(organization_id, ARRAY['clinic_manager','clinic_owner','branch_manager','chain_admin'])
 );
 
 -- Clinical / EHR (strictly blocks Lab, Supplier, Guest, unprivileged roles)
@@ -1060,20 +1085,31 @@ CREATE POLICY medical_records_update_unsigned ON public.medical_records FOR UPDA
 );
 CREATE POLICY dental_charts_read ON public.dental_charts FOR SELECT USING (public.is_patient_owner(patient_id) OR public.has_org_role(organization_id, ARRAY['dentist','dental_assistant','clinic_manager','clinic_owner']));
 CREATE POLICY dental_charts_write ON public.dental_charts FOR ALL USING (public.has_org_role(organization_id, ARRAY['dentist','clinic_owner']));
-CREATE POLICY tooth_obs_access ON public.tooth_observations FOR ALL USING (
+CREATE POLICY tooth_obs_read ON public.tooth_observations FOR SELECT USING (
   EXISTS (SELECT 1 FROM public.dental_charts c WHERE c.id = tooth_observations.chart_id AND (public.is_patient_owner(c.patient_id) OR public.has_org_role(c.organization_id, ARRAY['dentist','dental_assistant','clinic_owner'])))
+);
+CREATE POLICY tooth_obs_clinical_write ON public.tooth_observations FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.dental_charts c WHERE c.id = tooth_observations.chart_id AND public.has_org_role(c.organization_id, ARRAY['dentist','clinic_owner']))
+) WITH CHECK (
+  EXISTS (SELECT 1 FROM public.dental_charts c WHERE c.id = tooth_observations.chart_id AND public.has_org_role(c.organization_id, ARRAY['dentist','clinic_owner']))
 );
 CREATE POLICY perio_read ON public.periodontal_charts FOR SELECT USING (public.is_patient_owner(patient_id) OR public.has_org_role(organization_id, ARRAY['dentist','dental_assistant','clinic_manager','clinic_owner']));
 CREATE POLICY perio_write ON public.periodontal_charts FOR INSERT WITH CHECK (public.has_org_role(organization_id, ARRAY['dentist','clinic_owner']));
 CREATE POLICY dsd_clinical ON public.smile_design_consults FOR ALL USING (public.has_org_role(organization_id, ARRAY['dentist','clinic_manager','clinic_owner']));
 CREATE POLICY plans_read ON public.treatment_plans FOR SELECT USING (public.is_patient_owner(patient_id) OR public.has_org_role(organization_id, ARRAY['dentist','treatment_coordinator','clinic_manager','clinic_owner','chain_admin']));
 CREATE POLICY plans_write ON public.treatment_plans FOR ALL USING (public.has_org_role(organization_id, ARRAY['dentist','treatment_coordinator','clinic_owner']));
-CREATE POLICY treatment_items_access ON public.treatment_items FOR ALL USING (
+CREATE POLICY treatment_items_read ON public.treatment_items FOR SELECT USING (
   EXISTS (SELECT 1 FROM public.treatment_plans tp WHERE tp.id = treatment_items.plan_id AND (public.is_patient_owner(tp.patient_id) OR public.has_org_role(tp.organization_id, ARRAY['dentist','treatment_coordinator','clinic_manager','clinic_owner'])))
+);
+CREATE POLICY treatment_items_clinical_write ON public.treatment_items FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.treatment_plans tp WHERE tp.id = treatment_items.plan_id AND public.has_org_role(tp.organization_id, ARRAY['dentist','treatment_coordinator','clinic_owner']))
+) WITH CHECK (
+  EXISTS (SELECT 1 FROM public.treatment_plans tp WHERE tp.id = treatment_items.plan_id AND public.has_org_role(tp.organization_id, ARRAY['dentist','treatment_coordinator','clinic_owner']))
 );
 CREATE POLICY medical_images_read ON public.medical_images FOR SELECT USING (public.is_patient_owner(patient_id) OR public.has_org_role(organization_id, ARRAY['dentist','dental_assistant','clinic_owner']));
 CREATE POLICY medical_images_write ON public.medical_images FOR INSERT WITH CHECK (public.has_org_role(organization_id, ARRAY['dentist','dental_assistant','clinic_owner']));
-CREATE POLICY consents_access ON public.consents FOR ALL USING (public.is_patient_owner(patient_id) OR public.has_org_role(organization_id, ARRAY['dentist','clinic_manager','clinic_owner']));
+CREATE POLICY consents_read ON public.consents FOR SELECT USING (public.is_patient_owner(patient_id) OR public.has_org_role(organization_id, ARRAY['dentist','clinic_manager','clinic_owner']));
+CREATE POLICY consents_clinical_write ON public.consents FOR ALL USING (public.has_org_role(organization_id, ARRAY['dentist','clinic_manager','clinic_owner'])) WITH CHECK (public.has_org_role(organization_id, ARRAY['dentist','clinic_manager','clinic_owner']));
 CREATE POLICY consent_records_read ON public.consent_records FOR SELECT USING (public.is_patient_owner(patient_id) OR public.has_org_role(organization_id, ARRAY['dentist','clinic_manager','clinic_owner','chain_admin']));
 CREATE POLICY consent_records_insert ON public.consent_records FOR INSERT WITH CHECK (public.is_patient_owner(patient_id) OR public.has_org_role(organization_id, ARRAY['dentist','clinic_manager','clinic_owner']));
 CREATE POLICY corrections_read ON public.record_correction_requests FOR SELECT USING (public.is_patient_owner(patient_id) OR public.has_org_role(organization_id, ARRAY['dentist','clinic_manager','clinic_owner']));
@@ -1123,9 +1159,12 @@ CREATE POLICY courses_instructor_write ON public.courses FOR ALL USING (public.i
 CREATE POLICY enrollments_self_scope ON public.enrollments FOR ALL USING (user_id = auth.uid() OR public.is_platform_admin());
 CREATE POLICY claims_scope ON public.insurance_claims FOR ALL USING (public.has_org_role(organization_id, ARRAY['insurance_partner','accountant','clinic_manager','clinic_owner']));
 CREATE POLICY notifications_read_scope ON public.notifications FOR SELECT USING (user_id = auth.uid() OR (organization_id IS NOT NULL AND public.is_org_member(organization_id)));
-CREATE POLICY notifications_admin_insert ON public.notifications FOR INSERT WITH CHECK (public.is_platform_admin() OR (organization_id IS NOT NULL AND public.is_org_member(organization_id)));
+CREATE POLICY notifications_admin_insert ON public.notifications FOR INSERT WITH CHECK (
+  public.is_platform_admin()
+  OR (organization_id IS NOT NULL AND public.has_org_role(organization_id, ARRAY['dentist','receptionist','clinic_manager','clinic_owner','branch_manager','chain_admin']))
+);
 CREATE POLICY reviews_public_approved ON public.reviews FOR SELECT USING (status = 'approved' OR author_user_id = auth.uid() OR public.is_platform_admin());
-CREATE POLICY reviews_auth_insert ON public.reviews FOR INSERT WITH CHECK (auth.uid() IS NOT NULL AND status = 'pending');
+CREATE POLICY reviews_auth_insert ON public.reviews FOR INSERT WITH CHECK (auth.uid() IS NOT NULL AND author_user_id = auth.uid() AND status = 'pending');
 CREATE POLICY reviews_admin_moderate ON public.reviews FOR UPDATE USING (public.is_platform_admin());
 CREATE POLICY domain_events_read ON public.domain_events FOR SELECT USING (public.is_platform_admin() OR (organization_id IS NOT NULL AND public.is_org_member(organization_id)));
 CREATE POLICY audit_logs_read ON public.audit_logs FOR SELECT USING (public.is_platform_admin() OR (tenant_id IS NOT NULL AND public.has_org_role(tenant_id, ARRAY['clinic_owner','chain_admin'])));

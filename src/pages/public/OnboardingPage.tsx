@@ -10,6 +10,7 @@ import {
   signInWithSupabase,
   signOutFromSupabase,
   requestPasswordReset,
+  submitOnboardingApplication,
 } from '../../services/supabaseAuth';
 import { Button, SectionHeading } from '../../components/ui/Primitives';
 import type { RoleId } from '../../types/denhub';
@@ -74,11 +75,20 @@ export const OnboardingPage: React.FC = () => {
     if (supabaseReady) {
       setBusy(true);
       const res = await signUpWithSupabase(parsed.data.email, parsed.data.password, parsed.data.fullName, locale);
-      setBusy(false);
       if (!res.ok) {
+        setBusy(false);
         setErrorMsg(res.error || 'Đăng ký Supabase thất bại.');
         return;
       }
+      const appRes = await submitOnboardingApplication({
+        userId: res.user?.id || null,
+        email: parsed.data.email,
+        fullName: parsed.data.fullName,
+        requestedRole: parsed.data.role,
+        organizationName: parsed.data.organizationName,
+        licenseRef: parsed.data.licenseRef,
+      });
+      setBusy(false);
       setSessionEmail(res.requiresEmailVerification ? null : res.user?.email || null);
       setSubmittedState({
         email: parsed.data.email,
@@ -86,7 +96,11 @@ export const OnboardingPage: React.FC = () => {
         requiresVerification: roleCheck.requiresVerification || Boolean(res.requiresEmailVerification),
         live: true,
       });
-      pushToast('Đã gửi yêu cầu đăng ký tới Supabase Auth.', 'ok');
+      if (!appRes.ok) {
+        pushToast('Đã đăng ký Supabase Auth nhưng chưa ghi được onboarding_applications — kiểm tra RLS hoặc xác minh email trước.', 'info');
+      } else {
+        pushToast('Đã gửi yêu cầu đăng ký và lưu hồ sơ xác minh trên Supabase.', 'ok');
+      }
       return;
     }
     if (envMode === 'PRODUCTION') {

@@ -2,6 +2,7 @@ import React from 'react';
 import { Lock, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 import { useDenhub } from '../../services/store';
 import { PRIVATE_MEDICAL_BUCKETS, PUBLIC_ASSET_BUCKETS } from '../../services/productionContracts';
+import { isSupabaseAuthConfigured } from '../../services/supabaseAuth';
 import { Button, SectionHeading, StatCell } from '../../components/ui/Primitives';
 
 type SetupStatus = 'CONNECTED' | 'NOT CONFIGURED' | 'ERROR' | 'OPTIONAL' | 'VERIFICATION REQUIRED';
@@ -39,33 +40,37 @@ export const SystemSetupPage: React.FC = () => {
     );
   }
 
+  const supabaseAuthReady = isSupabaseAuthConfigured();
+
   const rows: SetupRow[] = [
     {
       service: 'Database (Supabase PostgreSQL)',
       envKeys: 'DATABASE_URL, SUPABASE_SERVICE_ROLE_KEY',
       status: 'NOT CONFIGURED',
-      location: 'Vercel Server Env (Secret)',
-      note: 'Áp dụng migration 001–006 và chạy kiểm thử âm tính RLS.',
+      location: 'supabase/DENHUB_PRODUCTION_SETUP.sql',
+      note: 'Chạy 1 file SQL transaction duy nhất trên DB mới, sau đó kiểm thử âm tính RLS.',
     },
     {
       service: 'Authentication (Supabase Auth + MFA)',
-      envKeys: 'NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY',
-      status: 'NOT CONFIGURED',
+      envKeys: 'VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY',
+      status: supabaseAuthReady ? 'CONNECTED' : 'NOT CONFIGURED',
       location: 'Supabase Dashboard + Vercel Env',
-      note: 'Tắt tài khoản demo trước khi mở thương mại.',
+      note: supabaseAuthReady
+        ? 'Client REST đã nhận URL/anon key (phiên giữ trong bộ nhớ). Cần bật MFA & kiểm thử live.'
+        : 'Tắt tài khoản demo trước khi mở thương mại.',
     },
     {
       service: 'Storage (6 Private + 3 Public Buckets)',
       envKeys: 'SUPABASE_STORAGE_BUCKET_MEDICAL, STORAGE_SIGNED_URL_TTL_SECONDS',
       status: 'NOT CONFIGURED',
-      location: 'Migration 006 + Supabase Storage',
-      note: `${PRIVATE_MEDICAL_BUCKETS.length} private medical buckets bắt buộc Signed URL ngắn hạn.`,
+      location: 'DENHUB_PRODUCTION_SETUP.sql + Supabase Storage',
+      note: `${PRIVATE_MEDICAL_BUCKETS.length} private medical buckets khóa chặt theo org/patient UUID & Signed URL 60–300s.`,
     },
     {
       service: 'PostGIS Geospatial Extension',
       envKeys: 'DATABASE_URL (extension postgis)',
       status: 'NOT CONFIGURED',
-      location: 'Migration 002_denhub_geo_postgis.sql',
+      location: 'DENHUB_PRODUCTION_SETUP.sql',
       note: 'Dùng cho truy vấn bán kính phòng khám thật phía máy chủ.',
     },
     {
@@ -119,12 +124,16 @@ export const SystemSetupPage: React.FC = () => {
     },
   ];
 
+  const connectedCount = rows.filter((r) => r.status === 'CONNECTED').length;
+  const unconfiguredCount = rows.filter((r) => r.status === 'NOT CONFIGURED').length;
+  const verifyOrOptionalCount = rows.filter((r) => r.status === 'VERIFICATION REQUIRED' || r.status === 'OPTIONAL').length;
+
   const steps = [
     'Bước 1: Mở dịch vụ (Supabase, PayOS, SMTP/Resend, Vercel).',
     'Bước 2: Lấy URL, anon key, connection string và merchant secret.',
-    'Bước 3: Import file .env.vercel.import.example vào Vercel Environment Variables.',
-    'Bước 4: Điền các secret riêng ở chế độ Encrypted (không đưa vào frontend).',
-    'Bước 5: Redeploy bản Preview và áp dụng SQL migrations 001–006.',
+    'Bước 3: Chạy supabase/DENHUB_PRODUCTION_SETUP.sql trong Supabase SQL Editor (DB mới).',
+    'Bước 4: Import .env.vercel.import.example vào Vercel Env (điền secret ở chế độ Encrypted).',
+    'Bước 5: Redeploy bản Preview và xác nhận bảng + RLS từ kết quả query cuối file SQL.',
     'Bước 6: Chạy kiểm thử kết nối, RLS âm tính, PayOS sandbox và ký duyệt Go Live.',
   ];
 
@@ -137,7 +146,7 @@ export const SystemSetupPage: React.FC = () => {
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => pushToast('Đã làm mới trạng thái cấu hình (không gọi API ngoài trong DEMO).', 'info')}
+            onClick={() => pushToast('Đã làm mới trạng thái cấu hình cục bộ (không gọi API ngoài).', 'info')}
           >
             <RefreshCw className="w-3.5 h-3.5" /> Kiểm tra an toàn
           </Button>
@@ -146,9 +155,9 @@ export const SystemSetupPage: React.FC = () => {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCell label="Chế độ vận hành" value={envMode} note="Tách biệt DEMO & PRODUCTION" />
-        <StatCell label="Sẵn sàng kết nối" value="1 / 11" note="OpenFreeMap mặc định" />
-        <StatCell label="Cần cấu hình" value="7 / 11" note="Services Last phase" />
-        <StatCell label="Chờ xác minh / Tùy chọn" value="3 / 11" note="Domain, Audit, AI" />
+        <StatCell label="Sẵn sàng kết nối" value={`${connectedCount} / ${rows.length}`} note={supabaseAuthReady ? 'OpenFreeMap + Supabase Auth' : 'OpenFreeMap mặc định'} />
+        <StatCell label="Cần cấu hình" value={`${unconfiguredCount} / ${rows.length}`} note="Services Last phase" />
+        <StatCell label="Chờ xác minh / Tùy chọn" value={`${verifyOrOptionalCount} / ${rows.length}`} note="Domain, Audit, AI" />
       </div>
 
       <section className="bg-white border border-[#D6E2E4] rounded-md overflow-x-auto">
@@ -198,7 +207,7 @@ export const SystemSetupPage: React.FC = () => {
 
         <section className="bg-white border border-[#D6E2E4] rounded-md p-4 space-y-3">
           <h2 className="text-sm font-semibold text-[#0F2233] flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4 text-[#A65C08]" /> Cấu trúc Storage Buckets (Migration 006)
+            <AlertTriangle className="w-4 h-4 text-[#A65C08]" /> Cấu trúc Storage Buckets (DENHUB_PRODUCTION_SETUP.sql)
           </h2>
           <div className="text-xs space-y-2">
             <div>

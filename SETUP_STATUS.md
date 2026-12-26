@@ -4,10 +4,10 @@ Live dashboard route (Platform Admin only): **`/admin/system/setup`**
 
 | Component | Status | Notes |
 | --- | --- | --- |
-| Database (Supabase PostgreSQL) | `NOT CONFIGURED` | Migrations `001–006` + `seed_master_only.sql` ready in `supabase/`. |
-| Authentication (Supabase Auth + MFA) | `NOT CONFIGURED` | `/onboarding` portal ready (6 cohorts, anti-admin guard, Zod validation). |
-| Storage (6 Private + 3 Public Buckets) | `NOT CONFIGURED` | Bucket DDL & RLS ready in `006_denhub_v1_storage_onboarding.sql` + `validateMedicalUpload`. |
-| PostGIS | `NOT CONFIGURED` | Spatial schema ready in `002_denhub_geo_postgis.sql`. |
+| Database (Supabase PostgreSQL) | `NOT CONFIGURED` | Script hợp nhất `supabase/DENHUB_PRODUCTION_SETUP.sql` (68 bảng, transaction, RLS toàn bộ bảng `public`, master seed only). |
+| Authentication (Supabase Auth + MFA) | `NOT CONFIGURED` | `/onboarding` + `src/services/supabaseAuth.ts` (REST in-memory, `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`, ghi `onboarding_applications`). |
+| Storage (6 Private + 3 Public Buckets) | `NOT CONFIGURED` | Bucket DDL & RLS chặt (`can_access_medical_object`, không wildcard) trong `DENHUB_PRODUCTION_SETUP.sql` + `requestPrivateMedicalSignedUrl`. |
+| PostGIS | `NOT CONFIGURED` | Đã tích hợp `CREATE EXTENSION IF NOT EXISTS postgis` và các bảng `geo_*` trong `DENHUB_PRODUCTION_SETUP.sql`. |
 | PayOS Payment Gateway | `NOT CONFIGURED` | Adapter contract (`payosAdapter.ts`) & `payment_webhook_events` table ready. |
 | SMTP / Email Templates | `NOT CONFIGURED` | 10 PII-redacted templates ready in `productionContracts.ts`. |
 | Maps (OpenFreeMap / Leaflet OSM) | `CONNECTED` | Keyless vector tiles + automatic Leaflet/OSM fallback active. |

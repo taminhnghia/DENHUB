@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { buildDeterministicDataset } from '../src/data/seedData';
 import {
   hasPermission,
@@ -24,19 +25,28 @@ import {
   renderSafeEmail,
   evaluateProductionConfig,
 } from '../src/services/productionContracts';
+import {
+  buildMedicalStorageObjectPath,
+  submitOnboardingApplication,
+  requestPrivateMedicalSignedUrl,
+} from '../src/services/supabaseAuth';
 
 let passed = 0;
 let failed = 0;
+const pendingTests: Promise<void>[] = [];
 
-function test(name: string, fn: () => void) {
-  try {
-    fn();
-    passed++;
-    console.log(`PASS  ${name}`);
-  } catch (err) {
-    failed++;
-    console.error(`FAIL  ${name}:`, err instanceof Error ? err.message : err);
-  }
+function test(name: string, fn: () => void | Promise<void>) {
+  const run = async () => {
+    try {
+      await fn();
+      passed++;
+      console.log(`PASS  ${name}`);
+    } catch (err) {
+      failed++;
+      console.error(`FAIL  ${name}:`, err instanceof Error ? err.message : err);
+    }
+  };
+  pendingTests.push(run());
 }
 
 // 1. Seed Master Data Counts & Idempotency (SMP05 Section 13)
@@ -339,5 +349,58 @@ test('Production config validator: fails closed when required secrets are missin
   assert.equal(configured.missingRequired.length, 0);
 });
 
-console.log(`\nSummary: ${passed} PASS, ${failed} FAIL`);
-if (failed > 0) process.exit(1);
+// 10. Consolidated SQL Setup & Supabase Auth/Storage Contract Tests
+test('Medical storage path builder: requires UUIDs and strips traversal characters', () => {
+  const orgId = '11111111-1111-4111-8111-111111111111';
+  const patientId = '22222222-2222-4222-8222-222222222222';
+  const ok = buildMedicalStorageObjectPath(orgId, patientId, '../../xray scan#1.dcm');
+  assert.equal(ok.ok, true);
+  assert.equal(ok.path, `${orgId}/${patientId}/xray_scan_1.dcm`);
+
+  const badOrg = buildMedicalStorageObjectPath('not-a-uuid', patientId, 'scan.dcm');
+  assert.equal(badOrg.ok, false);
+
+  const badFile = buildMedicalStorageObjectPath(orgId, patientId, '.hidden');
+  assert.equal(badFile.ok, false);
+});
+
+test('Supabase Auth & Storage guards: reject admin onboarding & public bucket signed URLs', async () => {
+  const adminAttempt = await submitOnboardingApplication({
+    email: 'attacker@example.com',
+    fullName: 'Attacker',
+    requestedRole: 'platform_admin',
+  });
+  assert.equal(adminAttempt.ok, false);
+
+  const publicSign = await requestPrivateMedicalSignedUrl(
+    'marketing-assets',
+    '11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/banner.png',
+  );
+  assert.equal(publicSign.ok, false);
+
+  const badPathSign = await requestPrivateMedicalSignedUrl('xray-images', 'bad/path.dcm');
+  assert.equal(badPathSign.ok, false);
+});
+
+test('DENHUB_PRODUCTION_SETUP.sql invariants: single transaction, strict RLS, synced buckets, append-only loyalty', () => {
+  const sql = fs.readFileSync('supabase/DENHUB_PRODUCTION_SETUP.sql', 'utf8');
+  assert.equal((sql.match(/^BEGIN;/gm) || []).length, 1);
+  assert.equal((sql.match(/^COMMIT;/gm) || []).length, 1);
+  assert.equal(/OR\s+auth\.role\(\)\s*=\s*'authenticated'/i.test(sql), false);
+  assert.equal(/ALTER TABLE public\.%I ENABLE ROW LEVEL SECURITY/.test(sql), true);
+  assert.equal(/FROM\s+pg_tables[\s\S]*WHERE\s+schemaname\s*=\s*'public'/i.test(sql), true);
+
+  for (const b of [...PRIVATE_MEDICAL_BUCKETS, ...PUBLIC_ASSET_BUCKETS]) {
+    assert.ok(sql.includes(`'${b}'`), `SQL missing bucket ${b}`);
+  }
+  assert.ok(/p\.organization_id\s*=\s*public\.safe_uuid/.test(sql), 'Missing patient org match in storage policy');
+  assert.ok(/CREATE POLICY org_members_manage_scope[\s\S]*WITH CHECK \(\s*public\.has_org_role/.test(sql), 'Missing org role check in WITH CHECK');
+  assert.equal(/FOR (UPDATE|DELETE)[\s\S]{0,40}ON public\.loyalty_transactions/i.test(sql), false);
+  assert.equal(/CREATE POLICY[^\n]*ON public\.loyalty_transactions FOR (UPDATE|DELETE|ALL)/i.test(sql), false);
+  assert.ok(/author_user_id\s*=\s*auth\.uid\(\)/.test(sql), 'Missing review author check');
+});
+
+Promise.all(pendingTests).then(() => {
+  console.log(`\nSummary: ${passed} PASS, ${failed} FAIL`);
+  if (failed > 0) process.exit(1);
+});
