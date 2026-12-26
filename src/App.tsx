@@ -10,7 +10,7 @@ import { ToastList } from './components/ui/Primitives';
 import { HomePage } from './pages/public/HomePage';
 import { ClinicsPage, ClinicDetailPage } from './pages/public/ClinicsPage';
 import { DentistsPage, DentistDetailPage, ServicesPage, ServiceDetailPage } from './pages/public/DentistsServicesPages';
-import { MapPage } from './pages/public/MapPage';
+import { SmartMapPage } from './pages/public/SmartMapPage';
 import { BookingPage } from './pages/public/BookingPage';
 import { MarketplacePage } from './pages/public/MarketplacePage';
 import { AcademyPage, CareersPage } from './pages/public/AcademyCareersPages';
@@ -26,6 +26,7 @@ import { InventoryPage, EquipmentPage } from './pages/workspace/InventoryEquipme
 import { LabWorkspacePage } from './pages/workspace/LabWorkspacePage';
 import { CrmPage, HrPage, InsurancePage, AiAssistantPage } from './pages/workspace/EnterpriseModulesPage';
 import { BiDashboardPage, MasterDataPage, AdminPlatformPage } from './pages/workspace/AdminPlatformPage';
+import { GeoAdminPage } from './pages/workspace/GeoAdminPage';
 
 const RouterView: React.FC = () => {
   const { route, toasts, dismissToast, navigate } = useDenhub();
@@ -72,6 +73,8 @@ const RouterView: React.FC = () => {
       case '/workspace/admin':
       case '/workspace/security':
         return <AdminPlatformPage />;
+      case '/workspace/geo':
+        return <GeoAdminPage />;
       default:
         return <ClinicOSPage />;
     }
@@ -85,7 +88,7 @@ const RouterView: React.FC = () => {
     if (cleanPath.startsWith('/dentists/')) return <DentistDetailPage slug={cleanPath.replace('/dentists/', '')} />;
     if (cleanPath === '/services') return <ServicesPage />;
     if (cleanPath.startsWith('/services/')) return <ServiceDetailPage slug={cleanPath.replace('/services/', '')} />;
-    if (cleanPath === '/map') return <MapPage />;
+    if (cleanPath === '/map') return <SmartMapPage />;
     if (cleanPath === '/booking') return <BookingPage />;
     if (cleanPath === '/marketplace') return <MarketplacePage />;
     if (cleanPath === '/academy') return <AcademyPage />;

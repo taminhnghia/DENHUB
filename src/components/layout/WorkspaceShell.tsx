@@ -86,6 +86,7 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
       title: 'Quản trị hệ thống',
       items: [
         { path: '/workspace/bi', label: tr('wsBi'), icon: BarChart3 },
+        { path: '/workspace/geo', label: 'GEO & Connect Map', icon: ScanLine },
         { path: '/workspace/master-data', label: tr('wsMasterData'), icon: Database },
         { path: '/workspace/admin', label: tr('wsAdmin'), icon: Lock },
       ],

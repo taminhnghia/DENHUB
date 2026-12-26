@@ -34,6 +34,7 @@ export const CommandPalette: React.FC = () => {
       { group: 'Không gian điều hành', label: tr('wsInsurance'), path: '/workspace/insurance' },
       { group: 'Không gian điều hành', label: tr('wsAi'), path: '/workspace/ai' },
       { group: 'Không gian điều hành', label: tr('wsBi'), path: '/workspace/bi' },
+      { group: 'Không gian điều hành', label: 'GEO & Connect Control Center', path: '/workspace/geo' },
       { group: 'Không gian điều hành', label: tr('wsMasterData'), path: '/workspace/master-data' },
       { group: 'Không gian điều hành', label: tr('wsAdmin'), path: '/workspace/admin' },
     ];
