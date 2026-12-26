@@ -66,36 +66,111 @@ export const PromotionsPage: React.FC = () => {
 };
 
 export const MembershipPage: React.FC = () => {
-  const { navigate } = useDenhub();
+  const { navigate, activeAccount, loyaltyLedger, loyaltyBalance, addLoyaltyTransaction, pushToast } = useDenhub();
+  const activePatientId = activeAccount.patientId || 'pt-0001';
+  const ledgerRows = loyaltyLedger.filter((t) => t.patientId === activePatientId);
+
   const tiers = [
     { name: 'Bệnh nhân Miễn phí', price: '0 đ / tháng', target: 'Cá nhân & gia đình', items: ['Quản lý hồ sơ răng miệng cá nhân', 'Xem lịch hẹn & sơ đồ răng FDI', 'Nhắc lịch tái khám dự phòng'] },
     { name: 'Gói Phòng khám', price: '990.000 đ / tháng', target: 'Phòng khám đơn lẻ (1–5 ghế)', items: ['Lịch hẹn chống trùng & hàng chờ', 'Bệnh án điện tử & chữ ký phiên bản', 'Báo cáo doanh thu cơ bản'] },
     { name: 'Gói Chuyên nghiệp', price: '2.400.000 đ / tháng', target: 'Phòng khám đa chuyên khoa', items: ['Quản lý kho FEFO & vật tư Implant', 'Kết nối xưởng DENHUB Lab', 'Tài chính, công nợ & phân quyền RBAC'] },
     { name: 'Gói Chuỗi Doanh nghiệp', price: '4.900.000 đ / tháng', target: 'Chuỗi từ 3 chi nhánh trở lên', items: ['Báo cáo hợp nhất đa chi nhánh', 'Danh mục dữ liệu dùng chung (Master Data)', 'Hỗ trợ tích hợp API & kiểm toán bảo mật'] },
   ];
+
+  const handleRedeem = (points: number, ref: string, desc: string) => {
+    const res = addLoyaltyTransaction({
+      patientId: activePatientId,
+      type: 'redeem_voucher',
+      pointsDelta: -points,
+      referenceCode: ref,
+      description: desc,
+    });
+    if (!res.ok && res.error) pushToast(res.error, 'err');
+  };
+
+  const handleEarnPreventive = () => {
+    addLoyaltyTransaction({
+      patientId: activePatientId,
+      type: 'earn_preventive',
+      pointsDelta: 150,
+      referenceCode: `CHK-${Math.floor(100 + Math.random() * 899)}`,
+      description: 'Tích điểm mô phỏng khám kiểm tra dự phòng định kỳ',
+    });
+  };
+
   return (
-    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8">
-      <SectionHeading
-        title="Gói thành viên & mô hình kinh doanh nền tảng"
-        subtitle="Biểu phí minh họa chuẩn bị sẵn cho giai đoạn thương mại hóa; hiện chưa kích hoạt thu phí thật."
-      />
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-        {tiers.map((tier) => (
-          <div key={tier.name} className="bg-white border border-[#D6E2E4] rounded-md p-5 flex flex-col justify-between">
-            <div>
-              <p className="text-xs text-[#5D6F80]">{tier.target}</p>
-              <h3 className="text-base font-semibold text-[#0F2233] mt-1">{tier.name}</h3>
-              <p className="text-xl font-mono font-bold text-[#0B4F54] mt-3 tabular-nums">{tier.price}</p>
-              <ul className="mt-4 space-y-2 text-xs text-[#3E5163]">
-                {tier.items.map((it) => <li key={it}>· {it}</li>)}
-              </ul>
+    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8 space-y-10">
+      <div>
+        <SectionHeading
+          title="Gói thành viên & mô hình kinh doanh nền tảng"
+          subtitle="Biểu phí minh họa chuẩn bị sẵn cho giai đoạn thương mại hóa; hiện chưa kích hoạt thu phí thật."
+        />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          {tiers.map((tier) => (
+            <div key={tier.name} className="bg-white border border-[#D6E2E4] rounded-md p-5 flex flex-col justify-between">
+              <div>
+                <p className="text-xs text-[#5D6F80]">{tier.target}</p>
+                <h3 className="text-base font-semibold text-[#0F2233] mt-1">{tier.name}</h3>
+                <p className="text-xl font-mono font-bold text-[#0B4F54] mt-3 tabular-nums">{tier.price}</p>
+                <ul className="mt-4 space-y-2 text-xs text-[#3E5163]">
+                  {tier.items.map((it) => <li key={it}>· {it}</li>)}
+                </ul>
+              </div>
+              <Button size="sm" variant="secondary" className="mt-6 w-full" onClick={() => navigate('/workspace/clinic')}>
+                Trải nghiệm trong Demo
+              </Button>
             </div>
-            <Button size="sm" variant="secondary" className="mt-6 w-full" onClick={() => navigate('/workspace/clinic')}>
-              Trải nghiệm trong Demo
+          ))}
+        </div>
+      </div>
+
+      {/* Append-only Loyalty Transaction Ledger */}
+      <section className="bg-white border border-[#D6E2E4] rounded-md overflow-hidden">
+        <div className="p-5 border-b border-[#D6E2E4] flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-base font-bold text-[#0F2233]">Sổ cái điểm thưởng thành viên (Append-Only Ledger)</h2>
+            <p className="text-xs text-[#5D6F80] mt-0.5">
+              Số dư được tính tự động từ tổng giao dịch; không cho phép sửa số dư trực tiếp và không khuyến khích điều trị không cần thiết.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="px-3.5 py-2 bg-[#EFF7F6] border border-[#D6E2E4] rounded-md text-right">
+              <p className="text-[11px] text-[#5D6F80]">Số dư khả dụng</p>
+              <p className="text-lg font-mono font-bold text-[#0B4F54] tabular-nums">{loyaltyBalance.toLocaleString('vi-VN')} điểm</p>
+            </div>
+            <Button size="sm" variant="secondary" onClick={handleEarnPreventive}>+150 điểm khám dự phòng</Button>
+            <Button size="sm" onClick={() => handleRedeem(150, `VCH-${Math.floor(100 + Math.random() * 899)}`, 'Đổi điểm lấy voucher chăm sóc dự phòng')}>
+              Đổi 150 điểm lấy voucher
             </Button>
           </div>
-        ))}
-      </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs min-w-[600px]">
+            <thead>
+              <tr className="bg-[#F7FAFA] border-b border-[#D6E2E4] text-left text-[#5D6F80]">
+                <th className="py-2.5 px-4">Ngày</th>
+                <th className="py-2.5 px-4">Mã tham chiếu</th>
+                <th className="py-2.5 px-4">Loại giao dịch</th>
+                <th className="py-2.5 px-4">Mô tả</th>
+                <th className="py-2.5 px-4 text-right">Biến động điểm</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EFF7F6]">
+              {ledgerRows.map((row) => (
+                <tr key={row.id}>
+                  <td className="py-2.5 px-4 font-mono text-[#5D6F80]">{row.createdAt}</td>
+                  <td className="py-2.5 px-4 font-mono font-medium text-[#0F2233]">{row.referenceCode}</td>
+                  <td className="py-2.5 px-4 text-[#3E5163]">{row.type}</td>
+                  <td className="py-2.5 px-4 text-[#3E5163]">{row.description}</td>
+                  <td className={`py-2.5 px-4 text-right font-mono font-semibold tabular-nums ${row.pointsDelta >= 0 ? 'text-[#117A54]' : 'text-[#B42318]'}`}>
+                    {row.pointsDelta >= 0 ? `+${row.pointsDelta}` : row.pointsDelta}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 };

@@ -79,6 +79,34 @@ export function canAccessTenant(userTenantId: string | null, role: RoleId, targe
   return userTenantId === targetTenantId;
 }
 
+export function canAccessBranch(
+  userTenantId: string | null,
+  userBranchId: string | null,
+  role: RoleId,
+  targetTenantId: string,
+  targetBranchId: string,
+): boolean {
+  if (role === 'super_admin' || role === 'platform_admin') return true;
+  if (!canAccessTenant(userTenantId, role, targetTenantId)) return false;
+  if (role === 'chain_admin' || role === 'clinic_owner' || role === 'clinic_manager') return true;
+  if (!userBranchId) return false;
+  return userBranchId === targetBranchId;
+}
+
+export function canAccessPatient(
+  role: RoleId,
+  userTenantId: string | null,
+  userPatientId: string | undefined,
+  target: { id: string; organizationId: string },
+): boolean {
+  if (role === 'super_admin' || role === 'platform_admin') return true;
+  if (role === 'patient' || role === 'family_manager') {
+    return Boolean(userPatientId && userPatientId === target.id);
+  }
+  if (!hasPermission(role, 'ehr:read')) return false;
+  return canAccessTenant(userTenantId, role, target.organizationId);
+}
+
 export function defaultWorkspaceRouteForRole(role: RoleId): string {
   switch (role) {
     case 'patient':

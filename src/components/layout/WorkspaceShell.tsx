@@ -30,6 +30,9 @@ import {
   ClipboardCheck,
   Calculator,
   CheckSquare,
+  Star,
+  History,
+  LogOut,
 } from 'lucide-react';
 import { ROLE_LABELS } from '../../services/authz';
 import { useDenhub } from '../../services/store';
@@ -59,12 +62,20 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
     activeBranchId,
     setActiveBranchId,
     notifications,
+    pinnedRoutes,
+    togglePinnedRoute,
+    recentActivities,
+    sessionLocked,
+    lockSession,
+    unlockSession,
   } = useDenhub();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [launcherOpen, setLauncherOpen] = useState(false);
+  const [recentOpen, setRecentOpen] = useState(false);
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const isPinned = pinnedRoutes.includes(route);
   const orgBranches = dataset.branches.filter(
     (b) => !activeAccount.organizationId || b.organizationId === activeAccount.organizationId,
   );
@@ -150,6 +161,31 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
       </div>
 
       <div className="flex-1 overflow-y-auto py-3 px-2 space-y-5">
+        {!compact && pinnedRoutes.length > 0 && (
+          <div>
+            <p className="px-2.5 mb-1.5 text-[11px] font-medium text-[#5D6F80]">Lối tắt đã ghim</p>
+            <div className="space-y-0.5">
+              {pinnedRoutes.map((p) => {
+                const match = groups.flatMap((g) => g.items).find((it) => it.path === p);
+                return (
+                  <button
+                    key={p}
+                    onClick={() => {
+                      navigate(p);
+                      setMobileOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs cursor-pointer ${
+                      route === p ? 'bg-[#EFF7F6] text-[#0B4F54] font-semibold' : 'text-[#3E5163] hover:bg-[#EFF7F6]'
+                    }`}
+                  >
+                    <Star className="w-3.5 h-3.5 shrink-0 text-[#A65C08] fill-[#A65C08]" />
+                    <span className="truncate">{match?.label || p}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {groups.map((grp) => (
           <div key={grp.title}>
             {!compact && <p className="px-2.5 mb-1.5 text-[11px] font-medium text-[#5D6F80]">{grp.title}</p>}
@@ -252,6 +288,46 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
             </button>
 
             <button
+              onClick={() => togglePinnedRoute(route)}
+              className={`p-1.5 rounded border cursor-pointer ${
+                isPinned ? 'border-[#A65C08] bg-[#FFF8EB] text-[#A65C08]' : 'border-[#D6E2E4] bg-white text-[#5D6F80] hover:border-[#0B4F54]'
+              }`}
+              title={isPinned ? 'Bỏ ghim trang hiện tại' : 'Ghim trang hiện tại'}
+              aria-label="Ghim lối tắt"
+            >
+              <Star className={`w-3.5 h-3.5 ${isPinned ? 'fill-[#A65C08]' : ''}`} />
+            </button>
+
+            <div className="relative">
+              <button
+                onClick={() => setRecentOpen((v) => !v)}
+                className="p-1.5 rounded border border-[#D6E2E4] bg-white hover:border-[#0B4F54] cursor-pointer"
+                title="Hoạt động gần đây"
+                aria-label="Hoạt động gần đây"
+              >
+                <History className="w-3.5 h-3.5 text-[#3E5163]" />
+              </button>
+              {recentOpen && (
+                <div className="absolute right-0 mt-1.5 w-60 bg-white border border-[#D6E2E4] rounded-md shadow-sm z-40 py-1.5">
+                  <p className="px-3 py-1 text-[11px] font-medium text-[#5D6F80] border-b border-[#EFF7F6]">Truy cập gần đây</p>
+                  {recentActivities.map((act) => (
+                    <button
+                      key={`${act.path}-${act.timestamp}`}
+                      onClick={() => {
+                        navigate(act.path);
+                        setRecentOpen(false);
+                      }}
+                      className="w-full px-3 py-1.5 text-left text-xs hover:bg-[#EFF7F6] flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <span className="truncate text-[#0F2233]">{act.path}</span>
+                      <span className="text-[10px] font-mono text-[#5D6F80] shrink-0">{act.timestamp}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
               onClick={() => setCommandOpen(true)}
               className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs bg-[#F7FAFA] border border-[#D6E2E4] rounded hover:border-[#0B4F54] cursor-pointer"
             >
@@ -315,6 +391,15 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
             >
               {envMode === 'DEMO' ? 'DEMO' : 'BẢO VỆ PROD'}
             </button>
+
+            <button
+              onClick={lockSession}
+              className="p-1.5 rounded border border-[#D6E2E4] bg-white text-[#5D6F80] hover:border-[#B42318] hover:text-[#B42318] cursor-pointer"
+              title="Đăng xuất / Khóa phiên"
+              aria-label="Khóa phiên"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
           </div>
         </header>
 
@@ -324,7 +409,33 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+          {sessionLocked ? (
+            <div className="max-w-md mx-auto my-20 bg-white border border-[#D6E2E4] rounded-md p-6 text-center space-y-3">
+              <Lock className="w-8 h-8 text-[#0B4F54] mx-auto" />
+              <h2 className="text-base font-bold text-[#0F2233]">Phiên làm việc đã khóa an toàn</h2>
+              <p className="text-xs text-[#5D6F80]">
+                Trong môi trường PRODUCTION thật, hết hạn phiên sẽ yêu cầu xác thực lại qua Supabase Auth & MFA. Ở bản DEMO, bạn có thể khôi phục phiên để tiếp tục kiểm thử.
+              </p>
+              <div className="flex justify-center gap-2 pt-2">
+                <button
+                  onClick={unlockSession}
+                  className="px-4 py-2 text-xs font-medium bg-[#0B4F54] text-white rounded-md cursor-pointer"
+                >
+                  Khôi phục phiên DEMO
+                </button>
+                <button
+                  onClick={() => navigate('/')}
+                  className="px-4 py-2 text-xs font-medium border border-[#D6E2E4] text-[#0F2233] rounded-md cursor-pointer"
+                >
+                  Về cổng công khai
+                </button>
+              </div>
+            </div>
+          ) : (
+            children
+          )}
+        </main>
       </div>
       <WorkspaceLauncher open={launcherOpen} onClose={() => setLauncherOpen(false)} />
     </div>

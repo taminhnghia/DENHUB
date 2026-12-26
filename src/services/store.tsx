@@ -18,6 +18,7 @@ import type {
   Invoice,
   LabOrder,
   Locale,
+  LoyaltyTransaction,
   MarketplaceOrder,
   MarketplaceProduct,
   MedicalRecord,
@@ -83,6 +84,8 @@ interface PersistedOverlay {
   rfqs: SupplierRfq[];
   purchaseOrders: PurchaseOrder[];
   customReviews: ReviewItem[];
+  pinnedRoutes: string[];
+  loyaltyLedger: LoyaltyTransaction[];
 }
 
 const STORAGE_KEY = 'denhub_demo_state_v1';
@@ -169,6 +172,36 @@ const defaultOverlay: PersistedOverlay = {
     },
   ],
   customReviews: [],
+  pinnedRoutes: ['/workspace/clinic', '/workspace/clinical-command', '/workspace/finance'],
+  loyaltyLedger: [
+    {
+      id: 'ly-seed-01',
+      patientId: 'pt-0001',
+      type: 'earn_preventive',
+      pointsDelta: 300,
+      referenceCode: 'CHK-2026-01',
+      description: 'Tích điểm khám kiểm tra răng miệng định kỳ 6 tháng',
+      createdAt: '2026-09-10',
+    },
+    {
+      id: 'ly-seed-02',
+      patientId: 'pt-0001',
+      type: 'earn_referral',
+      pointsDelta: 200,
+      referenceCode: 'REF-2026-04',
+      description: 'Thưởng giới thiệu thành viên gia đình đăng ký phòng ngừa',
+      createdAt: '2026-11-02',
+    },
+    {
+      id: 'ly-seed-03',
+      patientId: 'pt-0001',
+      type: 'redeem_voucher',
+      pointsDelta: -100,
+      referenceCode: 'VOUCH-PREVENT',
+      description: 'Đổi điểm lấy mã ưu đãi vệ sinh răng miệng dự phòng',
+      createdAt: '2026-12-01',
+    },
+  ],
 };
 
 function loadOverlay(): PersistedOverlay {
@@ -271,6 +304,16 @@ interface DenhubContextValue {
   advancePurchaseOrder: (poId: string, next: PurchaseOrder['status']) => void;
   createCourse: (input: { title: string; instructor: string; format: CourseItem['format']; hours: number; feeVnd: number; level: CourseItem['level'] }) => CourseItem;
   submitReview: (input: { targetType: ReviewItem['targetType']; targetId: string; rating: number; comment: string }) => ReviewItem;
+  // V6.0 Unified Workspace & Loyalty Ledger
+  pinnedRoutes: string[];
+  togglePinnedRoute: (path: string) => void;
+  recentActivities: { path: string; timestamp: string }[];
+  sessionLocked: boolean;
+  lockSession: () => void;
+  unlockSession: () => void;
+  loyaltyLedger: LoyaltyTransaction[];
+  loyaltyBalance: number;
+  addLoyaltyTransaction: (input: Omit<LoyaltyTransaction, 'id' | 'createdAt'>) => { ok: boolean; error?: string };
   // Command palette & Toasts
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
@@ -288,6 +331,10 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [activeRoleOverride, setActiveRoleOverride] = useState<RoleId | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [recentActivities, setRecentActivities] = useState<{ path: string; timestamp: string }[]>([
+    { path: '/workspace/clinic', timestamp: new Date().toISOString().slice(11, 16) },
+  ]);
+  const [sessionLocked, setSessionLocked] = useState(false);
 
   useEffect(() => {
     try {
@@ -335,6 +382,10 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       window.history.pushState({}, '', clean);
     }
     setRoute(clean);
+    setRecentActivities((prev) => {
+      const filtered = prev.filter((item) => item.path !== clean);
+      return [{ path: clean, timestamp: new Date().toISOString().slice(11, 16) }, ...filtered].slice(0, 8);
+    });
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
@@ -422,10 +473,20 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const switchActiveRole = useCallback(
     (role: RoleId) => {
-      if (overlay.envMode === 'PRODUCTION') return;
+      if (overlay.envMode === 'PRODUCTION') {
+        pushToast('Không thể chuyển vai trò khi bật chế độ Production Guard.', 'err');
+        return;
+      }
+      const base = baseDataset.demoAccounts.find((a) => a.id === overlay.activeAccountId) || baseDataset.demoAccounts[0];
+      if (!base.roles.includes(role)) {
+        appendAudit('ROLE_ESCALATION_BLOCKED', 'auth', base.id, `Chặn tự nâng quyền trái phép sang ${role}`);
+        pushToast('Từ chối: tài khoản không được cấp vai trò này.', 'err');
+        return;
+      }
       setActiveRoleOverride(role);
+      appendAudit('ROLE_SWITCH', 'auth', base.id, `Chuyển vai trò hợp lệ sang ${role}`);
     },
-    [overlay.envMode],
+    [appendAudit, baseDataset.demoAccounts, overlay.activeAccountId, overlay.envMode, pushToast],
   );
 
   // Derived merged datasets
@@ -629,12 +690,13 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (overlay.cart.length === 0) return { ok: false, error: 'Giỏ hàng đang trống.' };
       const items = overlay.cart
         .map((c) => {
-          const p = baseDataset.marketplaceProducts.find((x) => x.id === c.productId);
+          const p = marketplaceProducts.find((x) => x.id === c.productId);
           if (!p) return null;
           const unit = c.qty >= p.wholesaleMinQty ? p.wholesalePriceVnd : c.pricingTier === 'retail' ? p.retailPriceVnd : p.b2bPriceVnd;
           return { productId: p.id, name: p.name, qty: c.qty, unitPriceVnd: unit };
         })
         .filter((x): x is NonNullable<typeof x> => x !== null);
+      if (items.length === 0) return { ok: false, error: 'Không tìm thấy sản phẩm hợp lệ trong giỏ hàng.' };
       const totalVnd = items.reduce((s, it) => s + it.qty * it.unitPriceVnd, 0);
       const order: MarketplaceOrder = {
         id: `mpo-${Date.now()}`,
@@ -652,7 +714,7 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       pushToast(`Đặt hàng mô phỏng thành công: ${order.code}`, 'ok');
       return { ok: true, order };
     },
-    [activeAccount.name, appendAudit, baseDataset.marketplaceProducts, overlay.cart, overlay.envMode, pushToast],
+    [activeAccount.name, appendAudit, marketplaceProducts, overlay.cart, overlay.envMode, pushToast],
   );
 
   const bookAppointment = useCallback(
@@ -1237,6 +1299,61 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [appendAudit, pushToast],
   );
 
+  const togglePinnedRoute = useCallback(
+    (path: string) => {
+      setOverlay((prev) => {
+        const list = prev.pinnedRoutes || [];
+        const exists = list.includes(path);
+        const next = exists ? list.filter((x) => x !== path) : [...list, path].slice(-8);
+        return { ...prev, pinnedRoutes: next };
+      });
+      pushToast('Đã cập nhật danh sách lối tắt yêu thích.', 'info');
+    },
+    [pushToast],
+  );
+
+  const lockSession = useCallback(() => {
+    setSessionLocked(true);
+    appendAudit('SESSION_LOCKED', 'auth', activeAccount.id, 'Phiên làm việc đã khóa / hết hạn an toàn');
+  }, [activeAccount.id, appendAudit]);
+
+  const unlockSession = useCallback(() => {
+    setSessionLocked(false);
+    appendAudit('SESSION_UNLOCKED', 'auth', activeAccount.id, 'Mở khóa phiên DEMO thành công');
+    pushToast('Đã khôi phục phiên làm việc.', 'ok');
+  }, [activeAccount.id, appendAudit, pushToast]);
+
+  const loyaltyLedger = overlay.loyaltyLedger || defaultOverlay.loyaltyLedger;
+  const activeLoyaltyPatientId = activeAccount.patientId || 'pt-0001';
+  const loyaltyBalance = useMemo(
+    () => loyaltyLedger.filter((t) => t.patientId === activeLoyaltyPatientId).reduce((sum, t) => sum + t.pointsDelta, 0),
+    [activeLoyaltyPatientId, loyaltyLedger],
+  );
+
+  const addLoyaltyTransaction = useCallback(
+    (input: Omit<LoyaltyTransaction, 'id' | 'createdAt'>) => {
+      const currentBal = (overlay.loyaltyLedger || defaultOverlay.loyaltyLedger)
+        .filter((t) => t.patientId === input.patientId)
+        .reduce((sum, t) => sum + t.pointsDelta, 0);
+      if (input.pointsDelta === 0) {
+        return { ok: false, error: 'Số điểm giao dịch phải khác 0.' };
+      }
+      if (currentBal + input.pointsDelta < 0) {
+        return { ok: false, error: 'Số dư điểm thưởng không đủ để đổi ưu đãi này.' };
+      }
+      const entry: LoyaltyTransaction = {
+        ...input,
+        id: `ly-${Date.now()}`,
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setOverlay((prev) => ({ ...prev, loyaltyLedger: [entry, ...(prev.loyaltyLedger || defaultOverlay.loyaltyLedger)] }));
+      appendAudit('LOYALTY_LEDGER', 'loyalty_transaction', entry.id, `${entry.type} (${entry.pointsDelta > 0 ? '+' : ''}${entry.pointsDelta} điểm)`);
+      pushToast(`Đã ghi sổ cái điểm thưởng: ${entry.pointsDelta > 0 ? '+' : ''}${entry.pointsDelta} điểm.`, 'ok');
+      return { ok: true };
+    },
+    [appendAudit, overlay.loyaltyLedger, pushToast],
+  );
+
   const value: DenhubContextValue = {
     route,
     navigate,
@@ -1322,6 +1439,15 @@ export const DenhubProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     advancePurchaseOrder,
     createCourse,
     submitReview,
+    pinnedRoutes: overlay.pinnedRoutes || defaultOverlay.pinnedRoutes,
+    togglePinnedRoute,
+    recentActivities,
+    sessionLocked,
+    lockSession,
+    unlockSession,
+    loyaltyLedger,
+    loyaltyBalance,
+    addLoyaltyTransaction,
     commandOpen,
     setCommandOpen,
     toasts,

@@ -651,3 +651,12 @@ export interface PurchaseOrder {
   createdAt: string;
 }
 
+export interface LoyaltyTransaction {
+  id: string;
+  patientId: string;
+  type: 'earn_preventive' | 'earn_referral' | 'redeem_voucher' | 'gift_card_issue';
+  pointsDelta: number; // Positive for earn, negative for redeem; append-only (no arbitrary balance edits)
+  referenceCode: string;
+  description: string;
+  createdAt: string;
+}

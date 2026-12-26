@@ -1,5 +1,19 @@
 # Changelog
 
+## V6.0.0-RC1 — 2026-12-26 (Final Engineering & Release Candidate)
+- **Bug & Security Remediation**:
+  - Fixed `checkoutCart` in `src/services/store.tsx` to resolve custom user-created marketplace products instead of only `baseDataset.marketplaceProducts`.
+  - Hardened `switchActiveRole` to block unauthorized role escalation directly with audit logging (`ROLE_ESCALATION_BLOCKED`).
+  - Added `canAccessBranch` and `canAccessPatient` helpers in `src/services/authz.ts` enforcing Clinic A/B, Branch A/B, Patient A/B, and Platform Admin isolation.
+- **Unified Workspace UX (`WorkspaceShell.tsx`)**: Added pinned favorite routes, recent activities popover, and safe session lock/logout screen (`sessionLocked`, `lockSession`, `unlockSession`).
+- **Membership & Loyalty Ledger (`/membership`)**: Added append-only `LoyaltyTransaction` ledger with computed balance (prevents negative balances and arbitrary edits), preventive earn & voucher redemption.
+- **Performance (`src/App.tsx`)**: Enabled route-level `React.lazy` code splitting + `<Suspense>` skeleton fallback across all secondary public and workspace routes.
+- **Database & Payments Readiness**:
+  - Added `supabase/migrations/005_denhub_v6_supply_loyalty.sql` (`supplier_rfqs`, `purchase_orders`, `loyalty_transactions`, `payment_webhook_events` + RLS).
+  - Added `src/services/payments/payosAdapter.ts` (request validation, canonical query string, fail-closed HMAC verification check, duplicate idempotency, cancellation handling).
+- **Environment & Handover Package**: Added `.env.demo.example`, `.env.production.example`, `ENVIRONMENT_MATRIX.md`, `SERVICE_SETUP_GUIDE.md`; updated release docs to V6.0.0-RC1.
+- **Expanded Verification (`tests/denhub.test.ts`)**: Expanded from 12 to **17 PASS, 0 FAIL** automated checks.
+
 ## V5.0.0-BETA — 2026-12-26 (DENHUB 360 — Full Feature Build & Customer Zero)
 - **Master Data Scaled to SMP05 Targets**: Pure deterministic `buildDeterministicDataset()` now generates 30 organizations, 60 branches, 150 practitioners, 1,000 synthetic patients, 2,000 linked appointments, 500 treatment plans, 600 invoices, 200 dental services, 500 marketplace/supply products, 30 suppliers, 20 labs, and 50 academy courses (in-memory, idempotent).
 - **Full End-to-End CRUD Workflows (DEMO mode)**:

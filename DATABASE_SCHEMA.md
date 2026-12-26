@@ -1,10 +1,11 @@
-# DENHUB Database Schema Overview (V5.0.0-BETA)
+# DENHUB Database Schema Overview (V6.0.0-RC1)
 
 SQL migrations prepared in `supabase/migrations/`:
 1. `001_denhub_schema.sql` — Core multi-tenant tables, booking exclusion constraints, non-negative stock checks, RLS baseline.
 2. `002_denhub_geo_postgis.sql` — PostGIS spatial columns & indexes for Smart Map GEO 360 discovery.
 3. `003_denhub_v2_workflows.sql` — Extended appointment statuses (11 states), 10-stage Lab workflow, communications, reviews moderation.
 4. `004_denhub_v3_clinical_tools.sql` — Periodontal charts, granular consent records, non-destructive correction requests, SaaS plan tiers.
+5. `005_denhub_v6_supply_loyalty.sql` — `supplier_rfqs`, `purchase_orders`, append-only `loyalty_transactions`, and `payment_webhook_events` (idempotency) with RLS.
 
 ```text
 organizations (30 demo) 1──* branches (60 demo) 1──* chairs

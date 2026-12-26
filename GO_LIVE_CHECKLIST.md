@@ -1,31 +1,28 @@
-# Go-Live Checklist — DENHUB V5.0.0-BETA
+# Go-Live Checklist — DENHUB V6.0.0-RC1
 
-Target Production URL: `https://denhub-iota.vercel.app`
+Repository: `https://github.com/taminhnghia/DENHUB.git`  
+Target Production URL: `https://denhub-iota.vercel.app/`
 
 Status legend: `PASS` (verified in sandbox), `NOT RUN` (requires CI/browser/Vercel access), `BLOCKED` (requires external credentials, infra, or independent review).
 
-## Codebase Readiness (CODE FIRST)
-- [x] `PASS` — 12 unified pillars wired under one React + TypeScript app and single identity/store.
+## Codebase Release Gate (CODE FIRST)
+- [x] `PASS` — 12 unified pillars wired under one React + TypeScript app with route-level `React.lazy` code splitting.
 - [x] `PASS` — SMP05 deterministic master data targets verified via `npm test` (30/60/150/1,000/2,000/500/200/500/30/20/50).
-- [x] `PASS` — Full DEMO CRUD workflows for Supply (`RFQ → Quote → PO → AP`), Academy (`createCourse`), and Patient Review (`submitReview`).
-- [x] `PASS` — Live Finance BI (AP, Labo costs, chair utilization, completion/repeat rates, top branch/doctor revenue).
-- [x] `PASS` — RBAC, tenant isolation, zero-PII Lab masking (`BN-*`), notification redaction, safe VND math, booking conflict checks, and Academy `accredited: false` verified (`12 PASS, 0 FAIL`).
-- [x] `PASS` — Dead duplicate `/src/pages/public/MapPage.tsx` removed; `.env.example` and V5.0 release docs updated.
-- [x] `PASS` — TypeScript (`npm run lint` / `tsc --noEmit`) and Vite production build (`npm run build`) succeeded with zero errors.
-- [ ] `NOT RUN` — Automated Playwright E2E suite in headless Chromium covering journeys A–E and reload persistence.
+- [x] `PASS` — `checkoutCart` custom-product bug fixed; `switchActiveRole` escalation guard added.
+- [x] `PASS` — Unified workspace controls added (pinned routes, recent activities, safe session lock/logout screen).
+- [x] `PASS` — Append-only Loyalty Transaction Ledger wired on `/membership`.
+- [x] `PASS` — Clinic A/B, Branch A/B, Patient A/B, RBAC, PayOS adapter, zero-PII Lab masking, notification redaction, VND math, booking conflicts, and Academy compliance verified (**17 PASS, 0 FAIL**).
+- [x] `PASS` — SQL migration `005_denhub_v6_supply_loyalty.sql` authored; `.env.demo.example` & `.env.production.example` added.
+- [x] `PASS` — TypeScript (`tsc --noEmit`) and Vite production build (`vite build`) passed with zero errors.
+- [x] `PASS` — Static scan clean (zero `eval`, `dangerouslySetInnerHTML`, `alert`, `TODO`, `FIXME`, `console.log`).
+- [ ] `NOT RUN` — Automated Playwright E2E suite in headless Chromium covering journeys A–E and mobile viewports.
+- [ ] `NOT RUN` — Live Vercel deployment & HTTP deep-link verification at `https://denhub-iota.vercel.app/`.
 
-## Infrastructure & External Services (SERVICES LAST)
-- [ ] `BLOCKED` — Provision Supabase PostgreSQL, apply `001–004` migrations, and author/apply `005` migration for `rfqs` and `purchase_orders`.
-- [ ] `BLOCKED` — Verify PostgreSQL RLS policies across tenants, patients, perio charts, consents, correction requests, and labs with negative tests.
-- [ ] `BLOCKED` — Enable Supabase Auth + MFA and remove demo role switcher / synthetic seed data from production builds.
-- [ ] `BLOCKED` — Configure private medical storage bucket with short-lived signed URLs for radiographs, DSD, and STL files.
-- [ ] `BLOCKED` — Connect PayOS with server-side HMAC webhook signature verification and idempotency persistence.
-- [ ] `BLOCKED` — Connect validated SMTP/Resend email and SMS/Zalo ZNS gateways.
-- [ ] `BLOCKED` — Connect licensed routing API / SLA-backed vector map tiles if traffic exceeds OpenFreeMap fair-use policy.
-- [ ] `BLOCKED` — Configure statutory e-Invoice provider and accounting compliance checks.
-- [ ] `BLOCKED` — Connect verified DICOM/STL viewer endpoint (no diagnostic claim without regulatory validation).
-
-## Security, Operations & Deployment
-- [ ] `BLOCKED` — Independent penetration test, WAF/rate-limiting, Sentry monitoring, and backup/restore drill.
-- [ ] `BLOCKED` — Legal review for Vietnamese healthcare records and personal data protection compliance.
-- [ ] `NOT RUN` — Trigger live CI/CD deployment to `https://denhub-iota.vercel.app` and verify response headers, canonical URL, and OG metadata.
+## Services Last & Commercial Readiness
+- [ ] `BLOCKED` — Provision Supabase PostgreSQL, apply `001–005` migrations, and run negative automated RLS tests.
+- [ ] `BLOCKED` — Enable Supabase Auth + MFA and remove demo role switcher / synthetic seed data in production.
+- [ ] `BLOCKED` — Configure private medical storage bucket with short-lived signed URLs.
+- [ ] `BLOCKED` — Configure live PayOS HMAC webhook endpoint & reconciliation monitoring.
+- [ ] `BLOCKED` — Configure SMTP/Resend, SMS/Zalo ZNS, Sentry monitoring, and optional PostGIS routing API.
+- [ ] `BLOCKED` — Independent security audit/pentest, backup/restore drill, and legal review for healthcare & personal data compliance.
+- [ ] `BLOCKED` — Validate statutory e-Invoice and DICOM/STL diagnostic requirements before commercial clinical use.

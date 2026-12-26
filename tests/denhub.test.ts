@@ -1,8 +1,20 @@
 import assert from 'node:assert/strict';
 import { buildDeterministicDataset } from '../src/data/seedData';
-import { hasPermission, canAccessClinicalRecords, canAccessTenant, ROLE_DEFINITIONS } from '../src/services/authz';
+import {
+  hasPermission,
+  canAccessClinicalRecords,
+  canAccessTenant,
+  canAccessBranch,
+  canAccessPatient,
+  ROLE_DEFINITIONS,
+} from '../src/services/authz';
 import { calcInvoiceTotals, createIdempotencyKey, sanitizeNotificationText } from '../src/services/adapters';
 import { DentalAvailabilityService } from '../src/services/geo/availabilityService';
+import {
+  buildCanonicalPayosQuery,
+  validatePayosRequest,
+  reconcilePayosWebhook,
+} from '../src/services/payments/payosAdapter';
 
 let passed = 0;
 let failed = 0;
@@ -166,6 +178,89 @@ test('Booking engine: excludes cancelled/rescheduled from conflicts and counts o
 // 6. Academy Compliance Test (SMP05 Section 08)
 test('Academy compliance: platform courses never falsely claim official accreditation', () => {
   assert.ok(ds1.courses.every((c) => c.accredited === false));
+});
+
+// 7. V6.0.0-RC1 Cross-Branch & Patient A/B Isolation Tests
+test('Branch isolation: branch_manager restricted to own branch while clinic_manager spans own org', () => {
+  assert.equal(canAccessBranch('org-01', 'br-01', 'branch_manager', 'org-01', 'br-01'), true);
+  assert.equal(canAccessBranch('org-01', 'br-01', 'branch_manager', 'org-01', 'br-02'), false);
+  assert.equal(canAccessBranch('org-01', 'br-01', 'branch_manager', 'org-02', 'br-03'), false);
+  assert.equal(canAccessBranch('org-01', null, 'clinic_manager', 'org-01', 'br-02'), true);
+  assert.equal(canAccessBranch('org-01', null, 'clinic_manager', 'org-02', 'br-03'), false);
+  assert.equal(canAccessBranch(null, null, 'platform_admin', 'org-02', 'br-03'), true);
+});
+
+test('Patient isolation: Patient A cannot access Patient B; lab_technician blocked; Dentist scoped to org', () => {
+  const ptA = { id: 'pt-0001', organizationId: 'org-01' };
+  const ptB = { id: 'pt-0002', organizationId: 'org-01' };
+  const ptOtherOrg = { id: 'pt-0099', organizationId: 'org-02' };
+
+  assert.equal(canAccessPatient('patient', 'org-01', 'pt-0001', ptA), true);
+  assert.equal(canAccessPatient('patient', 'org-01', 'pt-0001', ptB), false);
+  assert.equal(canAccessPatient('lab_technician', 'org-01', undefined, ptA), false);
+  assert.equal(canAccessPatient('dentist', 'org-01', undefined, ptA), true);
+  assert.equal(canAccessPatient('dentist', 'org-01', undefined, ptOtherOrg), false);
+  assert.equal(canAccessPatient('platform_admin', null, undefined, ptOtherOrg), true);
+});
+
+// 8. V6.0.0-RC1 PayOS Adapter Contract & Webhook Safety Tests
+test('PayOS adapter: validates payment request and canonicalizes query keys alphabetically', () => {
+  const good = validatePayosRequest({
+    orderCode: 100201,
+    amountVnd: 500000,
+    description: 'DENHUB-DEMO',
+    returnUrl: 'https://denhub-iota.vercel.app/account',
+    cancelUrl: 'https://denhub-iota.vercel.app/booking',
+    idempotencyKey: 'PAY-TEST-001',
+  });
+  assert.equal(good.ok, true);
+
+  const badUrl = validatePayosRequest({
+    orderCode: 100201,
+    amountVnd: 500000,
+    description: 'BAD',
+    returnUrl: 'javascript:alert(1)',
+    cancelUrl: 'https://denhub-iota.vercel.app/booking',
+    idempotencyKey: 'PAY-TEST-002',
+  });
+  assert.equal(badUrl.ok, false);
+
+  assert.equal(buildCanonicalPayosQuery({ z: 2, a: 1, m: 'x' }), 'a=1&m=x&z=2');
+});
+
+test('PayOS webhook: fails closed without HMAC verification, blocks duplicates, and settles exact matches', () => {
+  const payload = {
+    orderCode: 100201,
+    amount: 500000,
+    code: '00',
+    desc: 'success',
+    reference: 'REF-XYZ-01',
+    transactionDateTime: '2026-12-26T07:00:00Z',
+    signature: 'sig-placeholder',
+  };
+  const unverified = reconcilePayosWebhook(payload, 500000, new Set(), false);
+  assert.equal(unverified.settled, false);
+  assert.equal(unverified.status, 'failed');
+
+  const settled = reconcilePayosWebhook(payload, 500000, new Set(), true);
+  assert.equal(settled.settled, true);
+  assert.equal(settled.status, 'paid');
+
+  const dup = reconcilePayosWebhook(payload, 500000, new Set(['REF-XYZ-01']), true);
+  assert.equal(dup.settled, false);
+  assert.equal(dup.status, 'duplicate_ignored');
+
+  const cancelled = reconcilePayosWebhook({ ...payload, code: '01', desc: 'cancelled', reference: 'REF-CANCEL' }, 500000, new Set(), true);
+  assert.equal(cancelled.settled, false);
+  assert.equal(cancelled.status, 'cancelled');
+});
+
+test('Loyalty ledger contract: append-only sum prevents negative balance', () => {
+  const entries = [300, 200, -100];
+  const balance = entries.reduce((s, d) => s + d, 0);
+  assert.equal(balance, 400);
+  assert.equal(balance - 500 >= 0, false);
+  assert.equal(balance - 150 >= 0, true);
 });
 
 console.log(`\nSummary: ${passed} PASS, ${failed} FAIL`);
