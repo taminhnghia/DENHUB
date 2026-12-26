@@ -110,10 +110,28 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const renderSidebarBody = (compact: boolean) => (
     <div className="flex flex-col h-full">
-      <div className="h-14 px-4 flex items-center justify-between border-b border-[#D6E2E4] shrink-0">
-        {!compact && (
-          <button onClick={() => navigate('/')} className="text-base font-bold tracking-tight text-[#0B4F54] cursor-pointer">
-            DENHUB
+      <div className="h-14 px-3.5 flex items-center justify-between border-b border-[#D6E2E4] shrink-0">
+        {!compact ? (
+          <button
+            onClick={() => navigate('/')}
+            className="inline-flex items-center gap-2 text-base font-bold tracking-tight text-[#0B4F54] cursor-pointer"
+          >
+            <img
+              src="/favicon.svg"
+              alt="DENHUB logo"
+              className="w-7 h-7 rounded-md shrink-0"
+              referrerPolicy="no-referrer"
+            />
+            <span>DENHUB</span>
+          </button>
+        ) : (
+          <button onClick={() => navigate('/')} title="DENHUB" className="cursor-pointer mx-auto">
+            <img
+              src="/favicon.svg"
+              alt="DENHUB logo"
+              className="w-7 h-7 rounded-md shrink-0"
+              referrerPolicy="no-referrer"
+            />
           </button>
         )}
         <button

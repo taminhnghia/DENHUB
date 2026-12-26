@@ -29,9 +29,15 @@ export const TopNav: React.FC = () => {
         <div className="max-w-[1360px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
           <button
             onClick={() => navigate('/')}
-            className="text-lg font-bold tracking-tight text-[#0B4F54] whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-[#0B4F54] whitespace-nowrap shrink-0 cursor-pointer"
           >
-            DENHUB
+            <img
+              src="/favicon.svg"
+              alt="DENHUB logo"
+              className="w-7 h-7 rounded-md shrink-0"
+              referrerPolicy="no-referrer"
+            />
+            <span>DENHUB</span>
           </button>
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#3E5163]" aria-label="Primary">

@@ -290,6 +290,68 @@ export const AdminPlatformPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      {/* Brand Identity Kit Preview & Downloads */}
+      <div className="bg-white border border-[#D6E2E4] rounded-md p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-[#0F2233]">Bộ nhận diện thương hiệu DENHUB</h3>
+            <p className="text-xs text-[#5D6F80] mt-0.5">Đã gắn trực tiếp vào thanh điều hướng, thanh bên, chân trang, favicon trình duyệt và ảnh chia sẻ OpenGraph.</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+          <div className="border border-[#D6E2E4] rounded-md p-3 flex flex-col justify-between gap-3 bg-[#F7FAFA]">
+            <div className="aspect-square bg-white border border-[#E6EEF0] rounded flex items-center justify-center p-4">
+              <img src="/brand/denhub-logo.jpg" alt="DENHUB Logo" className="max-h-full max-w-full object-contain" referrerPolicy="no-referrer" />
+            </div>
+            <div>
+              <p className="font-semibold text-[#0F2233]">Logo chính (1:1)</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <a href="/brand/denhub-logo.jpg" download="denhub-logo.jpg" className="text-[#0B4F54] hover:underline font-medium">Tải JPG</a>
+                <a href="/brand/denhub-logo.svg" download="denhub-logo.svg" className="text-[#0B4F54] hover:underline font-medium">Tải SVG ngang</a>
+              </div>
+            </div>
+          </div>
+
+          <div className="border border-[#D6E2E4] rounded-md p-3 flex flex-col justify-between gap-3 bg-[#F7FAFA]">
+            <div className="aspect-square bg-[#0B4F54] rounded flex items-center justify-center p-4">
+              <img src="/brand/denhub-avatar.svg" alt="DENHUB Avatar" className="w-full h-full object-contain rounded-full" referrerPolicy="no-referrer" />
+            </div>
+            <div>
+              <p className="font-semibold text-[#0F2233]">Avatar mạng xã hội (1:1)</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <a href="/brand/denhub-avatar.svg" download="denhub-avatar.svg" className="text-[#0B4F54] hover:underline font-medium">Tải SVG</a>
+                <a href="/brand/denhub-favicon.jpg" download="denhub-avatar.jpg" className="text-[#0B4F54] hover:underline font-medium">Tải JPG</a>
+              </div>
+            </div>
+          </div>
+
+          <div className="border border-[#D6E2E4] rounded-md p-3 flex flex-col justify-between gap-3 bg-[#F7FAFA]">
+            <div className="aspect-square bg-[#0B4F54] rounded flex items-center justify-center p-4">
+              <img src="/brand/denhub-favicon.jpg" alt="DENHUB Favicon" className="w-full h-full object-contain rounded" referrerPolicy="no-referrer" />
+            </div>
+            <div>
+              <p className="font-semibold text-[#0F2233]">Favicon & App Icon</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <a href="/favicon.svg" download="favicon.svg" className="text-[#0B4F54] hover:underline font-medium">Tải SVG</a>
+                <a href="/brand/denhub-favicon.jpg" download="denhub-favicon.jpg" className="text-[#0B4F54] hover:underline font-medium">Tải JPG</a>
+              </div>
+            </div>
+          </div>
+
+          <div className="border border-[#D6E2E4] rounded-md p-3 flex flex-col justify-between gap-3 bg-[#F7FAFA]">
+            <div className="aspect-square bg-[#EFF7F6] rounded flex items-center justify-center overflow-hidden border border-[#E6EEF0]">
+              <img src="/brand/denhub-thumbnail.jpg" alt="DENHUB Social Thumbnail" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+            </div>
+            <div>
+              <p className="font-semibold text-[#0F2233]">Thumbnail OG (16:9)</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <a href="/brand/denhub-thumbnail.jpg" download="denhub-thumbnail.jpg" className="text-[#0B4F54] hover:underline font-medium">Tải JPG (16:9)</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

@@ -10,7 +10,15 @@ export const Footer: React.FC = () => {
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-10">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-8 border-b border-[#D6E2E4]">
           <div>
-            <p className="text-lg font-bold tracking-tight text-[#0B4F54]">DENHUB</p>
+            <div className="inline-flex items-center gap-2.5">
+              <img
+                src="/favicon.svg"
+                alt="DENHUB logo"
+                className="w-8 h-8 rounded-md shrink-0"
+                referrerPolicy="no-referrer"
+              />
+              <p className="text-lg font-bold tracking-tight text-[#0B4F54]">DENHUB</p>
+            </div>
             <p className="text-sm text-[#3E5163] mt-2">{tr('tagline')}</p>
             <div className="mt-4 flex flex-wrap gap-1.5">
               {LOCALES.map((l) => (
