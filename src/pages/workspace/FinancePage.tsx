@@ -15,7 +15,7 @@ const PAYMENT_METHODS: { id: Invoice['paymentMethod']; label: string }[] = [
 ];
 
 export const FinancePage: React.FC = () => {
-  const { invoices, createInvoicePayment, financialSeriesLive, patients, locale, envMode } = useDenhub();
+  const { invoices, createInvoicePayment, financialSeriesLive, patients, dataset, locale, envMode } = useDenhub();
   const [statusFilter, setStatusFilter] = useState('');
   const [method, setMethod] = useState<Invoice['paymentMethod']>('bank_transfer');
 
@@ -135,6 +135,43 @@ export const FinancePage: React.FC = () => {
                         <span className="text-[#117A54]">Khóa sổ</span>
                       )}
                     </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Contribution Margin by Service (Management Estimate) */}
+      <div className="bg-white border border-[#D6E2E4] rounded-md overflow-hidden">
+        <div className="p-3.5 border-b border-[#D6E2E4] flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-[#0F2233]">Hiệu quả đóng góp theo dịch vụ (Ước tính quản trị từ sổ hóa đơn)</span>
+          <span className="text-[11px] text-[#5D6F80]">Giả định chi phí trực tiếp vật tư + labo = 38% doanh thu thực thu (chưa kiểm toán)</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs min-w-[680px]">
+            <thead>
+              <tr className="bg-[#F7FAFA] border-b border-[#D6E2E4] text-left text-[#5D6F80]">
+                <th className="py-2.5 px-4">Dịch vụ</th>
+                <th className="py-2.5 px-4 text-right">Số HĐ</th>
+                <th className="py-2.5 px-4 text-right">Thực thu</th>
+                <th className="py-2.5 px-4 text-right">Biến phí ước tính</th>
+                <th className="py-2.5 px-4 text-right">Đóng góp ròng</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EFF7F6]">
+              {dataset.services.slice(0, 8).map((srv) => {
+                const list = invoices.filter((i) => i.serviceId === srv.id);
+                const paid = list.reduce((s, i) => s + i.paidVnd, 0);
+                const estCost = Math.round(paid * 0.38);
+                return (
+                  <tr key={srv.id}>
+                    <td className="py-2.5 px-4 font-medium text-[#0F2233]">{srv.nameVi}</td>
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums">{list.length}</td>
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums">{formatVnd(paid, locale)}</td>
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#5D6F80]">{formatVnd(estCost, locale)}</td>
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#117A54]">{formatVnd(paid - estCost, locale)}</td>
                   </tr>
                 );
               })}

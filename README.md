@@ -1,12 +1,18 @@
-# DENHUB — Unified Dental Ecosystem Platform (V1.0)
+# DENHUB — Unified Dental Ecosystem Platform (V3.0)
 
 **Kết nối nha khoa. Nâng tầm nụ cười.**  
 *Connecting Dentistry. Elevating Smiles.*
 
-DENHUB is a multi-tenant dental ecosystem foundation connecting consumers, patients, family accounts, dentists, clinics, dental chains, laboratories, suppliers, academies, insurance partners, and platform administrators in one application.
+Target Deployment URL: `https://denhub-iota.vercel.app`
+
+DENHUB is a unified, multi-tenant dental ecosystem platform connecting consumers, patients, family accounts, dentists, clinics, dental chains, laboratories, suppliers, academies, insurance partners, and platform administrators inside a single React + TypeScript application.
 
 ## Development Strategy
 `CODE FIRST – SERVICES LAST – ONE-TIME SETUP – GO LIVE`
+
+## Key Modules (V3.0)
+- **Consumer Portal**: `/`, `/clinics`, `/dentists`, `/services`, `/map` (MapLibre/OpenFreeMap + Leaflet/OSM fallback), `/booking`, `/tools` (**Smart Tools DT01–DT20**), `/marketplace`, `/academy`, `/careers`, `/journal`, `/promotions`, `/membership`, `/account` (Patient 360, granular consents, non-destructive correction requests).
+- **Clinical & Operations Workspaces**: `/workspace/clinic` (privacy-masked waiting queue display), `/workspace/clinical-command` (3-panel clinician cockpit), `/workspace/odontogram` (FDI + undo/redo + Perio chart), `/workspace/imaging` (zoom/rotate + manual DSD grid), `/workspace/specialties` (5 specialties), `/workspace/treatment-plans`, `/workspace/lab` (10-stage Kanban + table view, zero PII), `/workspace/finance` (contribution estimate by service), `/workspace/inventory`, `/workspace/equipment`, `/workspace/chain`, `/workspace/communications`, `/workspace/crm`, `/workspace/hr`, `/workspace/insurance`, `/workspace/ai`, `/workspace/bi`, `/workspace/geo`, `/workspace/master-data`, `/workspace/admin` (9-tier SaaS plan config, Go-Live Gate, Brand Kit downloads).
 
 ## Quick Start
 ```bash
@@ -17,8 +23,7 @@ npm run build    # Production build (Vercel-ready)
 ```
 
 ## Demo vs Production Notice
-This V1.0 build ships in **DEMO** mode with deterministic synthetic data stored locally in browser storage (`localStorage` key `denhub_demo_state_v1`).
+This V3.0 build ships in **DEMO** mode with deterministic synthetic data stored locally in browser storage (`denhub_demo_state_v1`, plus module keys `denhub_dt05_journal_v1`, `denhub_perio_chart_v1`, `denhub_recent_clinics_v1`, `denhub_correction_requests_v1`, `denhub_granular_consents_v1`).
 - No real patient data is used.
-- Payment (PayOS), email/SMS, external map tiles, DICOM viewer, e-Invoice, and live AI providers are **not** connected yet and are clearly labeled as simulated or awaiting configuration.
-- Use the **Production Guard Preview** toggle to verify demo bypasses and simulated payments are locked down.
-- See `MODULE_MATRIX.md`, `DEMO_ACCOUNTS.md`, `INTEGRATION_GUIDE.md`, and `PRODUCTION_CHECKLIST.md` for full details.
+- Payment (PayOS), SMTP/SMS, DICOM/STL viewer, e-Invoice, live Routing API, and Supabase Auth/Postgres/RLS are **not** connected yet.
+- See `DESIGN_SYSTEM.md`, `CLINICAL_WORKFLOWS.md`, `BUSINESS_WORKFLOWS.md`, `GEO_ARCHITECTURE.md`, `PRODUCTION_CHECKLIST.md`, and `TEST_REPORT.md`.

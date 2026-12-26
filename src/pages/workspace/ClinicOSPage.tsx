@@ -53,9 +53,10 @@ export const ClinicOSPage: React.FC = () => {
   const [ptAllergy, setPtAllergy] = useState('');
   const [regError, setRegError] = useState('');
 
-  // QR check-in simulation
+  // QR check-in simulation & public queue display
   const [qrOpen, setQrOpen] = useState(false);
   const [qrCodeInput, setQrCodeInput] = useState('');
+  const [queueBoardOpen, setQueueBoardOpen] = useState(false);
 
   // Reschedule modal
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
@@ -165,9 +166,10 @@ export const ClinicOSPage: React.FC = () => {
         subtitle={`Quy trình khép kín từ tiếp nhận, hàng chờ ghế máy đến bệnh án điện tử có chữ ký & phụ lục bất biến.${activeBranchObj ? ` Chi nhánh đang chọn: ${activeBranchObj.name}.` : ''}`}
         action={
           <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setQueueBoardOpen(true)}>Màn hình chờ (Ẩn PII)</Button>
             <Button size="sm" variant="secondary" onClick={() => setQrOpen(true)}><QrCode className="w-3.5 h-3.5" /> Check-in QR</Button>
             <Button size="sm" variant="secondary" onClick={() => navigate('/booking')}>Đặt lịch / Walk-in</Button>
-            <Button size="sm" variant="secondary" onClick={() => navigate('/workspace/odontogram')}>Sơ đồ răng FDI</Button>
+            <Button size="sm" variant="secondary" onClick={() => navigate('/workspace/clinical-command')}>Trung tâm lâm sàng</Button>
             <Button size="sm" onClick={() => setRegOpen(true)}><UserPlus className="w-3.5 h-3.5" /> Tiếp nhận bệnh nhân</Button>
           </div>
         }
@@ -404,6 +406,32 @@ export const ClinicOSPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      {/* Public Privacy-Safe Queue Board */}
+      <Modal open={queueBoardOpen} onClose={() => setQueueBoardOpen(false)} title="Màn hình hàng chờ công khai (Ẩn thông tin định danh)">
+        <div className="space-y-3 text-xs">
+          <p className="text-[#5D6F80]">Chỉ hiển thị mã số, chữ cái đầu tên, ghế/phòng và trạng thái — không lộ họ tên đầy đủ, SĐT hoặc chẩn đoán.</p>
+          <div className="divide-y divide-[#EFF7F6] border border-[#D6E2E4] rounded max-h-[360px] overflow-y-auto">
+            {todayApts.filter((a) => ['checked_in', 'waiting', 'in_consultation', 'in_chair'].includes(a.status)).map((a, idx) => {
+              const pt = patients.find((p) => p.id === a.patientId);
+              const initials = (pt?.fullName || 'B N').split(' ').map((w) => w[0]?.toUpperCase() || '').join('.');
+              return (
+                <div key={a.id} className="p-3 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono font-bold text-sm text-[#0B4F54]">#{String(idx + 1).padStart(2, '0')}</span>
+                    <span className="font-mono text-[#0F2233]">{initials}</span>
+                  </div>
+                  <span className="text-[#5D6F80] font-mono">{a.startTime}</span>
+                  <span className="font-medium text-[#117A54]">{STATUS_VI[a.status]}</span>
+                </div>
+              );
+            })}
+            {todayApts.filter((a) => ['checked_in', 'waiting', 'in_consultation', 'in_chair'].includes(a.status)).length === 0 && (
+              <p className="p-6 text-center text-[#5D6F80]">Hiện chưa có lượt chờ đang hoạt động.</p>
+            )}
+          </div>
+        </div>
+      </Modal>
 
       {/* QR Check-in Modal */}
       <Modal open={qrOpen} onClose={() => setQrOpen(false)} title="Mô phỏng Check-in bằng mã QR / Mã bệnh nhân">

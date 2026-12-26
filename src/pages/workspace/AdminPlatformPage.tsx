@@ -291,6 +291,89 @@ export const AdminPlatformPage: React.FC = () => {
         </table>
       </div>
 
+      {/* 9-Tier SaaS Subscription Plan Configuration */}
+      <div className="bg-white border border-[#D6E2E4] rounded-md overflow-x-auto">
+        <div className="px-4 py-3 border-b border-[#D6E2E4] flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-[#0F2233]">Cấu hình gói dịch vụ SaaS (9 bậc — chưa kích hoạt thu phí thật)</span>
+          <span className="text-xs text-[#5D6F80]">Giá tham chiếu V3.0 · Không xử lý thanh toán thật trong bản demo</span>
+        </div>
+        <table className="w-full text-xs min-w-[760px]">
+          <thead>
+            <tr className="bg-[#F7FAFA] border-b border-[#D6E2E4] text-left text-[#5D6F80]">
+              <th className="py-2.5 px-4">Mã gói</th>
+              <th className="py-2.5 px-4">Tên gói</th>
+              <th className="py-2.5 px-4">Đối tượng</th>
+              <th className="py-2.5 px-4 text-right">Giới hạn ghế / user</th>
+              <th className="py-2.5 px-4 text-right">Phí dự kiến / tháng</th>
+              <th className="py-2.5 px-4">Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#EFF7F6]">
+            {[
+              { code: 'FREE_PUBLIC', name: 'Consumer & Patient Free', target: 'Bệnh nhân / Gia đình', limit: '1 hồ sơ + gia đình', fee: '0 ₫', status: 'Mở miễn phí' },
+              { code: 'SOLO_DOCTOR', name: 'Solo Doctor', target: 'Bác sĩ hành nghề độc lập', limit: '1 ghế / 2 nhân sự', fee: '490.000 ₫', status: 'Cấu hình' },
+              { code: 'CLINIC_STARTER', name: 'Clinic Starter', target: 'Phòng khám nhỏ', limit: '3 ghế / 8 nhân sự', fee: '1.290.000 ₫', status: 'Cấu hình' },
+              { code: 'CLINIC_GROWTH', name: 'Clinic Growth', target: 'Phòng khám tăng trưởng', limit: '8 ghế / 25 nhân sự', fee: '2.990.000 ₫', status: 'Cấu hình' },
+              { code: 'CLINIC_PRO', name: 'Clinic Pro Clinical', target: 'Chuyên khoa Implant / Chỉnh nha', limit: '15 ghế / 50 nhân sự', fee: '5.490.000 ₫', status: 'Cấu hình' },
+              { code: 'LAB_CONNECT', name: 'Labo Connect', target: 'Xưởng phục hình Dental Lab', limit: 'Không giới hạn đơn ẩn PII', fee: '1.990.000 ₫', status: 'Cấu hình' },
+              { code: 'SUPPLIER_B2B', name: 'Supplier Marketplace', target: 'Nhà phân phối vật tư / thiết bị', limit: 'Gian hàng B2B + RFQ', fee: '2.490.000 ₫', status: 'Cấu hình' },
+              { code: 'CHAIN_360', name: 'Dental Chain 360', target: 'Chuỗi đa chi nhánh', limit: '3–20 chi nhánh', fee: '12.900.000 ₫', status: 'Cấu hình' },
+              { code: 'ENTERPRISE', name: 'Enterprise Hospital', target: 'Bệnh viện RHM / Tập đoàn', limit: 'Tùy chỉnh SLA & SSO', fee: 'Liên hệ', status: 'Cần Backend' },
+            ].map((pl) => (
+              <tr key={pl.code}>
+                <td className="py-2 px-4 font-mono text-[#0B4F54]">{pl.code}</td>
+                <td className="py-2 px-4 font-medium text-[#0F2233]">{pl.name}</td>
+                <td className="py-2 px-4 text-[#3E5163]">{pl.target}</td>
+                <td className="py-2 px-4 text-right text-[#3E5163]">{pl.limit}</td>
+                <td className="py-2 px-4 text-right font-mono tabular-nums text-[#0F2233]">{pl.fee}</td>
+                <td className="py-2 px-4 text-[#5D6F80]">{pl.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Production Readiness Gate */}
+      <div className="bg-white border border-[#D6E2E4] rounded-md overflow-x-auto">
+        <div className="px-4 py-3 border-b border-[#D6E2E4] flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-[#0F2233]">Cổng phê duyệt Go-Live (Production Readiness Gate)</span>
+          <span className="text-xs text-[#A65C08] font-medium">Trạng thái: Sẵn sàng Demo — Chưa đủ điều kiện Production thật</span>
+        </div>
+        <table className="w-full text-xs min-w-[760px]">
+          <thead>
+            <tr className="bg-[#F7FAFA] border-b border-[#D6E2E4] text-left text-[#5D6F80]">
+              <th className="py-2.5 px-4">Hạng mục kiểm soát</th>
+              <th className="py-2.5 px-4">Nhóm</th>
+              <th className="py-2.5 px-4">Trạng thái trung thực</th>
+              <th className="py-2.5 px-4">Bằng chứng / Ghi chú</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#EFF7F6]">
+            {[
+              { item: 'Giao diện hợp nhất, hệ màu phẳng & 6 ngôn ngữ', cat: 'Frontend / UX', status: 'done', note: 'DESIGN_SYSTEM.md + TopNav 3 vùng + Smart Tools DT01–DT20.' },
+              { item: 'Kiểm soát hiển thị PII (Labo, Màn hình chờ, Thông báo, Ctrl+K)', cat: 'Bảo mật dữ liệu', status: 'done', note: 'Áp dụng ở tầng UI demo; vẫn cần cưỡng chế lại ở SQL RLS.' },
+              { item: 'Tài liệu migration SQL (001 → 004) & mô hình RLS', cat: 'Database', status: 'ready', note: 'Đã soạn đủ schema & RLS; chưa chạy lên Supabase Postgres thật.' },
+              { item: 'Xác thực thật (Supabase Auth / MFA / Session Server)', cat: 'Identity', status: 'pending', note: 'Bắt buộc hoàn tất trước khi nhập dữ liệu bệnh nhân thật.' },
+              { item: 'Thanh toán PayOS HMAC webhook & hóa đơn điện tử', cat: 'Finance', status: 'pending', note: 'Hiện là mô phỏng trạng thái phía client.' },
+              { item: 'SMTP / SMS / Zalo ZNS gửi thông báo thật', cat: 'Communications', status: 'pending', note: 'Chưa gắn thông tin xác thực nhà cung cấp.' },
+              { item: 'Kiểm thử E2E Playwright & pentest độc lập', cat: 'QA / Security', status: 'not_run', note: 'Chưa thực thi Playwright trong sandbox; mới kiểm tra build/lint.' },
+              { item: 'Triển khai live Vercel (https://denhub-iota.vercel.app)', cat: 'Deployment', status: 'pending', note: 'Đã cấu hình vercel.json & canonical URL; cần đẩy CI/CD từ tài khoản Vercel.' },
+            ].map((g) => (
+              <tr key={g.item}>
+                <td className="py-2.5 px-4 font-medium text-[#0F2233]">{g.item}</td>
+                <td className="py-2.5 px-4 text-[#5D6F80]">{g.cat}</td>
+                <td className="py-2.5 px-4 font-medium">
+                  <span className={g.status === 'done' ? 'text-[#117A54]' : g.status === 'ready' ? 'text-[#0B4F54]' : g.status === 'not_run' ? 'text-[#B42318]' : 'text-[#A65C08]'}>
+                    {g.status === 'done' ? 'Hoàn tất (Demo)' : g.status === 'ready' ? 'Sẵn sàng cấu hình' : g.status === 'not_run' ? 'Chưa thực thi' : 'Chờ tích hợp thật'}
+                  </span>
+                </td>
+                <td className="py-2.5 px-4 text-[#3E5163]">{g.note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
       {/* Brand Identity Kit Preview & Downloads */}
       <div className="bg-white border border-[#D6E2E4] rounded-md p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

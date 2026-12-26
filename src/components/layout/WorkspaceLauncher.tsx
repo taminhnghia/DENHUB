@@ -15,6 +15,8 @@ import {
   Lock,
   MapPin,
   Bell,
+  ClipboardCheck,
+  Calculator,
 } from 'lucide-react';
 import { useDenhub } from '../../services/store';
 import { Modal } from '../ui/Primitives';
@@ -31,11 +33,13 @@ const LAUNCHER_ITEMS: LauncherItem[] = [
   { id: 'consumer', label: 'Người tiêu dùng', sub: 'Tìm kiếm & giá minh bạch', route: '/', icon: Globe },
   { id: 'patient', label: 'Bệnh nhân & Gia đình', sub: 'Patient 360 & đồng thuận', route: '/account', icon: User },
   { id: 'doctor', label: 'Bác sĩ', sub: 'Odontogram FDI & EHR', route: '/workspace/odontogram', icon: Stethoscope },
+  { id: 'clinical_cmd', label: 'Trung tâm lâm sàng', sub: 'Buồng khám 3 cột', route: '/workspace/clinical-command', icon: ClipboardCheck },
   { id: 'clinic', label: 'Phòng khám', sub: 'Tiếp nhận, hàng chờ & ghế', route: '/workspace/clinic', icon: Building2 },
   { id: 'chain', label: 'Chuỗi nha khoa', sub: 'Đa chi nhánh & điều chuyển', route: '/workspace/chain', icon: GitBranch },
   { id: 'lab', label: 'Xưởng Labo', sub: 'Đơn phục hình ẩn PII', route: '/workspace/lab', icon: FlaskConical },
   { id: 'supplier', label: 'Nhà cung cấp', sub: 'Kho FEFO & báo giá RFQ', route: '/workspace/inventory', icon: Truck },
   { id: 'marketplace', label: 'Chợ nha khoa', sub: 'B2B / B2C & đơn hàng', route: '/marketplace', icon: ShoppingBag },
+  { id: 'tools', label: 'Smart Tools', sub: '20 công cụ DT01–DT20', route: '/tools', icon: Calculator },
   { id: 'academy', label: 'Đào tạo', sub: 'Khóa học & bài kiểm tra', route: '/academy', icon: GraduationCap },
   { id: 'recruitment', label: 'Tuyển dụng', sub: 'Việc làm & chứng chỉ HR', route: '/careers', icon: Briefcase },
   { id: 'finance', label: 'Tài chính', sub: 'Hóa đơn, thu ngân & AR', route: '/workspace/finance', icon: Wallet },

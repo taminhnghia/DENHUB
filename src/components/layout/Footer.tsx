@@ -44,6 +44,7 @@ export const Footer: React.FC = () => {
               <li><button onClick={() => navigate('/dentists')} className="hover:text-[#0B4F54] cursor-pointer">{tr('dentists')}</button></li>
               <li><button onClick={() => navigate('/services')} className="hover:text-[#0B4F54] cursor-pointer">{tr('services')}</button></li>
               <li><button onClick={() => navigate('/map')} className="hover:text-[#0B4F54] cursor-pointer">{tr('navMap')}</button></li>
+              <li><button onClick={() => navigate('/tools')} className="hover:text-[#0B4F54] cursor-pointer">Smart Tools (DT01–DT20)</button></li>
               <li><button onClick={() => navigate('/booking')} className="hover:text-[#0B4F54] cursor-pointer">{tr('bookNow')}</button></li>
             </ul>
           </div>

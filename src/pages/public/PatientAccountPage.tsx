@@ -1,8 +1,22 @@
 import React, { useState } from 'react';
-import { ShieldCheck, FileDown, CheckCircle2, Users } from 'lucide-react';
+import { ShieldCheck, FileDown, CheckCircle2, Users, FilePenLine } from 'lucide-react';
 import { formatVnd } from '../../i18n/translations';
 import { useDenhub } from '../../services/store';
-import { Button, SectionHeading } from '../../components/ui/Primitives';
+import { Button, Modal, SectionHeading } from '../../components/ui/Primitives';
+
+interface CorrectionRequestItem {
+  id: string;
+  targetSection: string;
+  reason: string;
+  requestedAt: string;
+  status: 'pending_review';
+}
+
+const DEFAULT_CONSENTS = {
+  treatmentRecords: true,
+  imagingStorage: true,
+  chainSharing: false,
+};
 
 export const PatientAccountPage: React.FC = () => {
   const {
@@ -20,10 +34,74 @@ export const PatientAccountPage: React.FC = () => {
     setPatientMarketingConsent,
     dataExportRequestedAt,
     requestDataExport,
+    sendNotification,
+    pushToast,
     navigate,
   } = useDenhub();
 
   const [tab, setTab] = useState<'overview' | 'records' | 'plans' | 'billing' | 'family' | 'privacy'>('overview');
+  const [corrOpen, setCorrOpen] = useState(false);
+  const [corrSection, setCorrSection] = useState('Thông tin cá nhân / Tiền sử dị ứng');
+  const [corrReason, setCorrReason] = useState('');
+  const [corrRequests, setCorrRequests] = useState<CorrectionRequestItem[]>(() => {
+    try {
+      const raw = localStorage.getItem('denhub_correction_requests_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [granularConsents, setGranularConsents] = useState<typeof DEFAULT_CONSENTS>(() => {
+    try {
+      const raw = localStorage.getItem('denhub_granular_consents_v1');
+      return raw ? { ...DEFAULT_CONSENTS, ...JSON.parse(raw) } : DEFAULT_CONSENTS;
+    } catch {
+      return DEFAULT_CONSENTS;
+    }
+  });
+
+  const updateConsent = (key: keyof typeof DEFAULT_CONSENTS, value: boolean) => {
+    const next = { ...granularConsents, [key]: value };
+    setGranularConsents(next);
+    try {
+      localStorage.setItem('denhub_granular_consents_v1', JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+    pushToast('Đã cập nhật trạng thái đồng thuận dữ liệu.', 'info');
+  };
+
+  const submitCorrection = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!corrReason.trim()) {
+      pushToast('Vui lòng mô tả nội dung cần đính chính.', 'warn');
+      return;
+    }
+    const entry: CorrectionRequestItem = {
+      id: `CRQ-${Date.now()}`,
+      targetSection: corrSection,
+      reason: corrReason.trim(),
+      requestedAt: new Date().toLocaleString('vi-VN'),
+      status: 'pending_review',
+    };
+    const next = [entry, ...corrRequests];
+    setCorrRequests(next);
+    try {
+      localStorage.setItem('denhub_correction_requests_v1', JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+    sendNotification({
+      channel: 'in_app',
+      category: 'system',
+      title: `Yêu cầu đính chính hồ sơ ${entry.id}`,
+      body: `Bệnh nhân mã ${patients[0].code} gửi yêu cầu xem xét mục "${entry.targetSection}". Hồ sơ đã ký không bị ghi đè.`,
+      recipient: 'Ban kiểm soát hồ sơ phòng khám',
+    });
+    setCorrReason('');
+    setCorrOpen(false);
+    pushToast('Đã gửi yêu cầu đính chính (không ghi đè bệnh án đã ký).', 'ok');
+  };
 
   const patient = patients[0];
   const myApts = appointments.filter((a) => a.patientId === patient.id).slice(0, 8);
@@ -151,7 +229,25 @@ export const PatientAccountPage: React.FC = () => {
           </div>
 
           <div className="bg-white border border-[#D6E2E4] rounded-md p-5">
-            <h3 className="text-sm font-semibold text-[#0F2233] mb-3">Hồ sơ bệnh án điện tử & đơn thuốc</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 className="text-sm font-semibold text-[#0F2233]">Hồ sơ bệnh án điện tử & đơn thuốc</h3>
+                <p className="text-[11px] text-[#5D6F80] mt-0.5">Hồ sơ đã ký được khóa bất biến; mọi yêu cầu chỉnh sửa đi qua quy trình đính chính riêng.</p>
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => setCorrOpen(true)}>
+                <FilePenLine className="w-3.5 h-3.5" /> Yêu cầu đính chính hồ sơ
+              </Button>
+            </div>
+            {corrRequests.length > 0 && (
+              <div className="mb-4 p-3 rounded-md bg-[#EFF7F6] border border-[#D6E2E4] text-xs space-y-1.5">
+                <p className="font-semibold text-[#0B4F54]">Yêu cầu đính chính đang chờ xem xét ({corrRequests.length})</p>
+                {corrRequests.map((cr) => (
+                  <p key={cr.id} className="text-[#3E5163]">
+                    <span className="font-mono">{cr.id}</span> · {cr.targetSection} — “{cr.reason}” ({cr.requestedAt}) · Chờ bác sĩ/quản trị duyệt
+                  </p>
+                ))}
+              </div>
+            )}
             <div className="space-y-4">
               {myRecords.map((mr) => (
                 <div key={mr.id} className="border border-[#D6E2E4] rounded-md p-4 text-xs">
@@ -297,10 +393,36 @@ export const PatientAccountPage: React.FC = () => {
               </p>
             </div>
           </div>
-          <label className="flex items-center justify-between gap-4 p-3.5 border border-[#D6E2E4] rounded-md text-xs cursor-pointer">
-            <span>Đồng ý nhận thông báo nhắc lịch và kiến thức chăm sóc răng miệng (có thể hủy bất cứ lúc nào).</span>
-            <input type="checkbox" checked={patientMarketingConsent} onChange={(e) => setPatientMarketingConsent(e.target.checked)} />
-          </label>
+          <div className="space-y-2.5 text-xs">
+            <label className="flex items-start justify-between gap-4 p-3.5 border border-[#D6E2E4] rounded-md cursor-pointer">
+              <span>
+                <strong className="block text-[#0F2233]">Lưu trữ hồ sơ điều trị cơ bản</strong>
+                <span className="text-[#5D6F80]">Cho phép phòng khám phụ trách lưu trữ bệnh án và lịch sử tái khám theo quy định lưu trữ y tế.</span>
+              </span>
+              <input type="checkbox" checked={granularConsents.treatmentRecords} onChange={(e) => updateConsent('treatmentRecords', e.target.checked)} className="mt-0.5" />
+            </label>
+            <label className="flex items-start justify-between gap-4 p-3.5 border border-[#D6E2E4] rounded-md cursor-pointer">
+              <span>
+                <strong className="block text-[#0F2233]">Lưu trữ hình ảnh X-quang & mô phỏng DSD</strong>
+                <span className="text-[#5D6F80]">Cho phép lưu ảnh y khoa trong kho bảo mật riêng (có thể rút lại cho các mục đích ngoài điều trị).</span>
+              </span>
+              <input type="checkbox" checked={granularConsents.imagingStorage} onChange={(e) => updateConsent('imagingStorage', e.target.checked)} className="mt-0.5" />
+            </label>
+            <label className="flex items-start justify-between gap-4 p-3.5 border border-[#D6E2E4] rounded-md cursor-pointer">
+              <span>
+                <strong className="block text-[#0F2233]">Chia sẻ liên chi nhánh trong cùng chuỗi</strong>
+                <span className="text-[#5D6F80]">Chỉ mở khi bạn chủ động cho phép chuyển tiếp hồ sơ giữa các chi nhánh cùng hệ thống.</span>
+              </span>
+              <input type="checkbox" checked={granularConsents.chainSharing} onChange={(e) => updateConsent('chainSharing', e.target.checked)} className="mt-0.5" />
+            </label>
+            <label className="flex items-start justify-between gap-4 p-3.5 border border-[#D6E2E4] rounded-md cursor-pointer">
+              <span>
+                <strong className="block text-[#0F2233]">Thông báo nhắc lịch & kiến thức chăm sóc</strong>
+                <span className="text-[#5D6F80]">Đồng ý nhận thông báo nhắc tái khám định kỳ và bản tin chăm sóc răng miệng (có thể hủy bất cứ lúc nào).</span>
+              </span>
+              <input type="checkbox" checked={patientMarketingConsent} onChange={(e) => setPatientMarketingConsent(e.target.checked)} className="mt-0.5" />
+            </label>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 border border-[#D6E2E4] rounded-md">
             <div className="text-xs">
               <p className="font-medium text-[#0F2233]">Yêu cầu xuất bản sao dữ liệu cá nhân</p>
@@ -314,6 +436,41 @@ export const PatientAccountPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <Modal open={corrOpen} onClose={() => setCorrOpen(false)} title="Yêu cầu đính chính hồ sơ (Không ghi đè bệnh án)" maxWidth="max-w-lg">
+        <form onSubmit={submitCorrection} className="space-y-4 text-xs">
+          <p className="text-[#5D6F80] leading-relaxed">
+            Vì lý do an toàn y khoa và tuân thủ kiểm toán, bệnh án đã ký không bị chỉnh sửa trực tiếp. Yêu cầu của bạn sẽ được chuyển tới bác sĩ/bộ phận hồ sơ để lập phụ lục (amendment) nếu hợp lệ.
+          </p>
+          <div>
+            <label className="block font-medium text-[#0F2233] mb-1">Mục cần xem xét đính chính</label>
+            <select
+              value={corrSection}
+              onChange={(e) => setCorrSection(e.target.value)}
+              className="w-full h-9 px-2.5 border border-[#D6E2E4] rounded-md bg-[#F7FAFA]"
+            >
+              <option>Thông tin cá nhân / Tiền sử dị ứng</option>
+              <option>Ghi nhận sơ đồ răng FDI</option>
+              <option>Nội dung bệnh án & đơn thuốc</option>
+              <option>Kế hoạch điều trị & báo giá</option>
+            </select>
+          </div>
+          <div>
+            <label className="block font-medium text-[#0F2233] mb-1">Nội dung đề nghị làm rõ / đính chính</label>
+            <textarea
+              rows={4}
+              value={corrReason}
+              onChange={(e) => setCorrReason(e.target.value)}
+              placeholder="Ví dụ: Cập nhật bổ sung thông tin dị ứng thuốc giảm đau hoặc số điện thoại người giám hộ..."
+              className="w-full p-2.5 border border-[#D6E2E4] rounded-md bg-[#F7FAFA]"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setCorrOpen(false)}>Hủy</Button>
+            <Button type="submit" size="sm">Gửi yêu cầu xem xét</Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

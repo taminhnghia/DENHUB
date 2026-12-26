@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   Command,
   Globe,
+  Calculator,
 } from 'lucide-react';
 import { IMG_HERO, IMG_DENTIST, IMG_LAB, IMG_SUITE } from '../../data/seedData';
 import { formatVnd, LOCALES, specialtyLabel } from '../../i18n/translations';
@@ -59,11 +60,42 @@ export const HomePage: React.FC = () => {
   const [city, setCity] = useState('');
   const [specialty, setSpecialty] = useState('');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [recentIds, setRecentIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('denhub_recent_clinics_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const cities = useMemo(() => Array.from(new Set(dataset.branches.map((b) => b.city))), [dataset.branches]);
   const featuredClinics = useMemo(() => dataset.branches.slice(0, 6), [dataset.branches]);
+  const savedClinics = useMemo(
+    () => dataset.branches.filter((b) => favorites.includes(b.id)).slice(0, 4),
+    [dataset.branches, favorites],
+  );
+  const recentClinics = useMemo(
+    () =>
+      recentIds
+        .map((id) => dataset.branches.find((b) => b.id === id))
+        .filter((b): b is (typeof dataset.branches)[number] => Boolean(b))
+        .slice(0, 4),
+    [dataset.branches, recentIds],
+  );
   const emergencyClinics = useMemo(() => dataset.branches.filter((b) => b.open24h).slice(0, 4), [dataset.branches]);
   const featuredServices = useMemo(() => dataset.services.filter((s) => s.isFeatured).slice(0, 6), [dataset.services]);
+
+  const openClinicDetail = (branchId: string, slug: string) => {
+    const next = [branchId, ...recentIds.filter((id) => id !== branchId)].slice(0, 6);
+    setRecentIds(next);
+    try {
+      localStorage.setItem('denhub_recent_clinics_v1', JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+    navigate(`/clinics/${slug}`);
+  };
   const dynamicFaqs = useMemo(
     () => [
       {
@@ -208,6 +240,9 @@ export const HomePage: React.FC = () => {
             <button onClick={() => navigate('/map')} className="hover:text-[#0B4F54] font-medium cursor-pointer">
               Mở bản đồ nha khoa →
             </button>
+            <button onClick={() => navigate('/tools')} className="hover:text-[#0B4F54] font-medium cursor-pointer">
+              Smart Tools (DT01–DT20) →
+            </button>
             <button onClick={() => navigate('/workspace/odontogram')} className="hover:text-[#0B4F54] font-medium cursor-pointer">
               Thử sơ đồ răng FDI →
             </button>
@@ -307,7 +342,7 @@ export const HomePage: React.FC = () => {
                       <Button size="sm" onClick={() => navigate(`/booking?branchId=${clinic.id}`)}>
                         {tr('bookAppointment')}
                       </Button>
-                      <Button size="sm" variant="secondary" onClick={() => navigate(`/clinics/${clinic.slug}`)}>
+                      <Button size="sm" variant="secondary" onClick={() => openClinicDetail(clinic.id, clinic.slug)}>
                         {tr('viewDetail')}
                       </Button>
                     </div>
@@ -327,6 +362,61 @@ export const HomePage: React.FC = () => {
           })}
         </div>
       </section>
+
+      {/* Saved & Recently Viewed Clinics (Consumer Continuity) */}
+      {(savedClinics.length > 0 || recentClinics.length > 0) && (
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-12">
+          {savedClinics.length > 0 && (
+            <div className="bg-white border border-[#D6E2E4] rounded-md p-5">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-base font-semibold text-[#0F2233]">Phòng khám đã lưu ({favorites.length})</h2>
+                <button onClick={() => navigate('/clinics')} className="text-xs font-medium text-[#0B4F54] hover:underline cursor-pointer">
+                  Xem danh bạ →
+                </button>
+              </div>
+              <div className="divide-y divide-[#EFF7F6] text-xs">
+                {savedClinics.map((c) => (
+                  <div key={c.id} className="py-2.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium text-[#0F2233] truncate">{c.name}</p>
+                      <p className="text-[#5D6F80]">{c.district}, {c.city} · {c.rating}/5</p>
+                    </div>
+                    <Button size="sm" variant="secondary" onClick={() => openClinicDetail(c.id, c.slug)}>Mở</Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {recentClinics.length > 0 && (
+            <div className="bg-white border border-[#D6E2E4] rounded-md p-5">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-base font-semibold text-[#0F2233]">Phòng khám đã xem gần đây</h2>
+                <button
+                  onClick={() => {
+                    setRecentIds([]);
+                    try { localStorage.removeItem('denhub_recent_clinics_v1'); } catch { /* ignore */ }
+                  }}
+                  className="text-xs text-[#5D6F80] hover:text-[#0F2233] cursor-pointer"
+                >
+                  Xóa lịch sử
+                </button>
+              </div>
+              <div className="divide-y divide-[#EFF7F6] text-xs">
+                {recentClinics.map((c) => (
+                  <div key={c.id} className="py-2.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium text-[#0F2233] truncate">{c.name}</p>
+                      <p className="text-[#5D6F80]">{c.district}, {c.city} · {c.openingHours}</p>
+                    </div>
+                    <Button size="sm" variant="secondary" onClick={() => openClinicDetail(c.id, c.slug)}>Xem lại</Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Transparent Indicative Pricing Table */}
       <section className="mb-12">
@@ -438,6 +528,24 @@ export const HomePage: React.FC = () => {
             <Button variant="secondary" size="sm" onClick={() => navigate('/membership')}>
               Xem gói thành viên
             </Button>
+          </div>
+
+          <div className="bg-[#0B4F54] text-white border border-[#0B4F54] rounded-md p-5 sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <Calculator className="w-5 h-5 shrink-0 mt-0.5 text-[#DCECE9]" />
+              <div>
+                <h3 className="text-base font-semibold">DENHUB Smart Tools (DT01–DT20)</h3>
+                <p className="text-xs text-[#DCECE9] mt-1">
+                  20 công cụ ước tính chi phí, nhật ký vệ sinh răng miệng, lập lịch tái khám, tính ROI ghế nha khoa & định giá Labo (phi chẩn đoán).
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => navigate('/tools')}
+              className="px-3.5 py-2 text-xs font-semibold bg-white text-[#0B4F54] rounded-md hover:bg-[#EFF7F6] cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Mở bộ công cụ →
+            </button>
           </div>
         </div>
       </section>

@@ -16,6 +16,7 @@ import { MarketplacePage } from './pages/public/MarketplacePage';
 import { AcademyPage, CareersPage } from './pages/public/AcademyCareersPages';
 import { JournalPage, PromotionsPage, MembershipPage } from './pages/public/CommunityPages';
 import { PatientAccountPage } from './pages/public/PatientAccountPage';
+import { SmartToolsPage } from './pages/public/SmartToolsPage';
 
 // Workspace business pages
 import { ClinicOSPage } from './pages/workspace/ClinicOSPage';
@@ -29,6 +30,7 @@ import { BiDashboardPage, MasterDataPage, AdminPlatformPage } from './pages/work
 import { GeoAdminPage } from './pages/workspace/GeoAdminPage';
 import { Chain360Page } from './pages/workspace/Chain360Page';
 import { CommunicationsPage } from './pages/workspace/CommunicationsPage';
+import { ClinicalCommandPage } from './pages/workspace/ClinicalCommandPage';
 
 class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; message: string }> {
   constructor(props: { children: React.ReactNode }) {
@@ -76,6 +78,8 @@ const RouterView: React.FC = () => {
       case '/workspace':
       case '/workspace/clinic':
         return <ClinicOSPage />;
+      case '/workspace/clinical-command':
+        return <ClinicalCommandPage />;
       case '/workspace/odontogram':
         return <OdontogramPage />;
       case '/workspace/imaging':
@@ -135,6 +139,7 @@ const RouterView: React.FC = () => {
     if (cleanPath === '/promotions') return <PromotionsPage />;
     if (cleanPath === '/membership') return <MembershipPage />;
     if (cleanPath === '/account') return <PatientAccountPage />;
+    if (cleanPath === '/tools') return <SmartToolsPage />;
 
     return (
       <div className="max-w-md mx-auto px-4 py-20 text-center">

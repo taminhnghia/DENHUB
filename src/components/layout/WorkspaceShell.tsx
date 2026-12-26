@@ -27,6 +27,8 @@ import {
   Bell,
   GitBranch,
   MapPin,
+  ClipboardCheck,
+  Calculator,
 } from 'lucide-react';
 import { ROLE_LABELS } from '../../services/authz';
 import { useDenhub } from '../../services/store';
@@ -71,6 +73,7 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
       title: 'Lâm sàng & Phòng khám',
       items: [
         { path: '/workspace/clinic', label: tr('wsClinic'), icon: LayoutDashboard },
+        { path: '/workspace/clinical-command', label: 'Trung tâm lâm sàng', icon: ClipboardCheck },
         { path: '/workspace/odontogram', label: tr('wsOdontogram'), icon: Stethoscope },
         { path: '/workspace/imaging', label: tr('wsImaging'), icon: ScanLine },
         { path: '/workspace/specialties', label: tr('wsSpecialties'), icon: Layers },
@@ -95,6 +98,7 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
         { path: '/workspace/hr', label: tr('wsHr'), icon: UserCheck },
         { path: '/workspace/insurance', label: tr('wsInsurance'), icon: Shield },
         { path: '/workspace/ai', label: tr('wsAi'), icon: MessageSquare },
+        { path: '/tools', label: 'Smart Tools (DT01–DT20)', icon: Calculator },
       ],
     },
     {

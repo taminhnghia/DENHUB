@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Heart, MapPin, Clock, Scale, ArrowLeft, Phone } from 'lucide-react';
 import { specialtyLabel, formatVnd } from '../../i18n/translations';
 import { useDenhub } from '../../services/store';
@@ -201,6 +201,16 @@ export const ClinicsPage: React.FC = () => {
 export const ClinicDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
   const { dataset, appointments, reviews, navigate, locale, tr } = useDenhub();
   const branch = dataset.branches.find((b) => b.slug === slug) || dataset.branches[0];
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('denhub_recent_clinics_v1');
+      const prev: string[] = raw ? JSON.parse(raw) : [];
+      const next = [branch.id, ...prev.filter((id) => id !== branch.id)].slice(0, 6);
+      localStorage.setItem('denhub_recent_clinics_v1', JSON.stringify(next));
+    } catch {
+      // ignore storage errors in restricted contexts
+    }
+  }, [branch.id]);
   const doctors = dataset.practitioners.filter((d) => d.branchId === branch.id);
   const displayDoctors = doctors.length > 0 ? doctors : dataset.practitioners.slice(0, 4);
   const openSlotsToday = DentalAvailabilityService.getAvailableCount(appointments, branch.id);

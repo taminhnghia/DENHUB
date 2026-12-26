@@ -33,6 +33,7 @@ function normalizeStage(stage: LabOrder['stage']): LabOrder['stage'] {
 
 export const LabWorkspacePage: React.FC = () => {
   const { labOrders, updateLabStage, createLabOrder, dataset, locale } = useDenhub();
+  const [viewMode, setViewMode] = useState<'table' | 'kanban'>('kanban');
   const [open, setOpen] = useState(false);
   const [patientCode, setPatientCode] = useState('BN-260001');
   const [teeth, setTeeth] = useState('16');
@@ -44,6 +45,13 @@ export const LabWorkspacePage: React.FC = () => {
     ...st,
     count: labOrders.filter((o) => normalizeStage(o.stage) === st.id).length,
   }));
+
+  const nextStageOf = (cur: LabOrder['stage']): LabOrder['stage'] | null => {
+    const idx = SMP02_STAGES.findIndex((s) => s.id === normalizeStage(cur));
+    if (idx < 0 || idx >= SMP02_STAGES.length - 1) return null;
+    if (SMP02_STAGES[idx].id === 'accepted_by_clinic') return 'completed';
+    return SMP02_STAGES[idx + 1].id;
+  };
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,7 +80,15 @@ export const LabWorkspacePage: React.FC = () => {
       <SectionHeading
         title="DENHUB Lab — Quy trình 10 công đoạn nha khoa số"
         subtitle="Bảo vệ quyền riêng tư: chỉ chia sẻ mã bệnh nhân nội bộ, vị trí răng, màu răng và tệp STL tối thiểu cần thiết."
-        action={<Button size="sm" onClick={() => setOpen(true)}><Plus className="w-3.5 h-3.5" /> Tạo đơn Labo mới</Button>}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex p-0.5 bg-[#EFF7F6] rounded border border-[#D6E2E4] text-xs">
+              <button onClick={() => setViewMode('kanban')} className={`px-2.5 py-1 rounded font-medium cursor-pointer ${viewMode === 'kanban' ? 'bg-[#0B4F54] text-white' : 'text-[#3E5163]'}`}>Kanban</button>
+              <button onClick={() => setViewMode('table')} className={`px-2.5 py-1 rounded font-medium cursor-pointer ${viewMode === 'table' ? 'bg-[#0B4F54] text-white' : 'text-[#3E5163]'}`}>Bảng</button>
+            </div>
+            <Button size="sm" onClick={() => setOpen(true)}><Plus className="w-3.5 h-3.5" /> Tạo đơn Labo mới</Button>
+          </div>
+        }
       />
 
       <div className="bg-[#EFF7F6] border border-[#D6E2E4] rounded-md px-4 py-2.5 text-xs text-[#3E5163] flex items-center gap-2">
@@ -90,9 +106,53 @@ export const LabWorkspacePage: React.FC = () => {
         ))}
       </div>
 
+      {viewMode === 'kanban' ? (
+        <div className="overflow-x-auto pb-2">
+          <div className="flex gap-3 min-w-max">
+            {SMP02_STAGES.map((st) => {
+              const items = labOrders.filter((o) => normalizeStage(o.stage) === st.id);
+              return (
+                <div key={st.id} className="w-[240px] bg-[#EFF7F6] border border-[#D6E2E4] rounded-md flex flex-col max-h-[520px]">
+                  <div className="px-3 py-2 border-b border-[#D6E2E4] flex items-center justify-between text-xs font-semibold text-[#0F2233]">
+                    <span className="truncate">{st.label}</span>
+                    <span className="font-mono text-[#0B4F54]">{items.length}</span>
+                  </div>
+                  <div className="p-2 space-y-2 overflow-y-auto flex-1">
+                    {items.length === 0 ? (
+                      <p className="text-[11px] text-[#5D6F80] text-center py-4">Trống</p>
+                    ) : (
+                      items.map((lo) => {
+                        const nxt = nextStageOf(lo.stage);
+                        return (
+                          <div key={lo.id} className="bg-white border border-[#D6E2E4] rounded p-3 text-xs space-y-1.5">
+                            <div className="flex justify-between gap-2 font-mono text-[11px]">
+                              <span className="font-semibold text-[#0F2233]">{lo.code}</span>
+                              <span className="text-[#0B4F54]">{lo.patientCode}</span>
+                            </div>
+                            <p className="font-medium text-[#0F2233]">R{lo.teeth.join(', R')} · {lo.restorationType}</p>
+                            <p className="text-[11px] text-[#5D6F80]">Màu {lo.shade} · Hạn {lo.dueDate}</p>
+                            <div className="pt-1 flex items-center justify-between gap-2">
+                              <span className="font-mono text-[11px] text-[#3E5163]">{formatVnd(lo.priceVnd, locale)}</span>
+                              {nxt && (
+                                <button onClick={() => updateLabStage(lo.id, nxt)} className="px-2 py-1 text-[10px] font-medium bg-[#0B4F54] text-white rounded cursor-pointer hover:bg-[#083B3F]">
+                                  Chuyển tiếp →
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
       <div className="bg-white border border-[#D6E2E4] rounded-md overflow-x-auto">
         <table className="w-full text-xs min-w-[880px]">
-          <thead>
+          <thead className="sticky-thead">
             <tr className="bg-[#F7FAFA] border-b border-[#D6E2E4] text-left text-[#5D6F80]">
               <th className="py-3 px-4">Mã đơn</th>
               <th className="py-3 px-4">Mã BN (Ẩn PII)</th>
@@ -133,6 +193,7 @@ export const LabWorkspacePage: React.FC = () => {
           </tbody>
         </table>
       </div>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Tạo phiếu đặt mẫu Labo (Tối thiểu dữ liệu bệnh nhân)">
         <form onSubmit={handleCreate} className="space-y-3.5 text-xs">
