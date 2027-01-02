@@ -132,59 +132,142 @@ export const InsurancePage: React.FC = () => {
 };
 
 export const AiAssistantPage: React.FC = () => {
-  const { appointments, inventoryLots, invoices } = useDenhub();
+  const { appointments, inventoryLots, invoices, locale } = useDenhub();
   const [prompt, setPrompt] = useState('');
-  const [messages, setMessages] = useState<{ role: 'user' | 'assistant'; text: string }[]>([
+  const [sending, setSending] = useState(false);
+  const [aiStatus, setAiStatus] = useState<'local_safe' | 'gemini_server' | 'not_configured'>('local_safe');
+  const [messages, setMessages] = useState<{ role: 'user' | 'assistant'; text: string; tag?: string }[]>([
     {
       role: 'assistant',
-      text: 'Xin chào! Đây là Trợ lý AI vận hành DENHUB (Chế độ DEMO cục bộ). Tôi có thể tóm tắt lịch hẹn, cảnh báo tồn kho sắp hết hoặc soạn mẫu thông báo nhắc lịch. Tôi KHÔNG chẩn đoán bệnh, KHÔNG kê đơn thuốc và KHÔNG gửi hồ sơ định danh bệnh nhân ra ngoài.',
+      tag: 'SAFE_MODE',
+      text:
+        locale === 'vi'
+          ? 'Xin chào! Tôi là Trợ lý AI DENHUB (giáo dục sức khỏe & vận hành). Khi máy chủ bật Gemini tùy chọn (/api/ai/assistant), hệ thống sẽ gọi API an toàn không lưu trữ (store: false). Tôi KHÔNG chẩn đoán bệnh, KHÔNG kê đơn thuốc và KHÔNG nhận dữ liệu định danh bệnh nhân.'
+          : 'Hello! I am DENHUB Assistant (oral health education & clinic operations). When optional server-side Gemini (/api/ai/assistant) is configured, prompts run safely without server retention. I NEVER diagnose, prescribe, or handle patient PII.',
     },
   ]);
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!prompt.trim()) return;
+    if (!prompt.trim() || sending) return;
     const q = prompt.trim();
+    setPrompt('');
+    setMessages((prev) => [...prev, { role: 'user', text: q }]);
+
+    if (/(chẩn đoán|thuốc|kê đơn|đau răng dữ dội|liều lượng|kháng sinh|diagnos|prescrib|dosage)/i.test(q)) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          tag: 'SAFETY_GUARD',
+          text:
+            locale === 'vi'
+              ? 'Trợ lý AI không được phép tự chẩn đoán bệnh lý hoặc kê đơn thuốc. Mọi nhận định lâm sàng bắt buộc do bác sĩ Răng Hàm Mặt có chứng chỉ trực tiếp thăm khám.'
+              : 'DENHUB AI cannot diagnose conditions or prescribe medication. All clinical decisions require an in-person licensed dentist.',
+        },
+      ]);
+      return;
+    }
+
+    setSending(true);
+    try {
+      const res = await fetch('/api/ai/assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: q, locale: locale === 'en' ? 'en' : 'vi' }),
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = (await res.json()) as {
+          ok?: boolean;
+          configured?: boolean;
+          reply?: string;
+          source?: string;
+          error?: string;
+        };
+        if (res.ok && data.ok && data.reply) {
+          setAiStatus(data.source === 'gemini_server' ? 'gemini_server' : 'local_safe');
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: 'assistant',
+              tag: data.source === 'gemini_server' ? 'GEMINI_SERVER' : 'SAFETY_GUARD',
+              text: data.reply || '',
+            },
+          ]);
+          return;
+        }
+        if (res.status === 503 && data.configured === false) {
+          setAiStatus('not_configured');
+        }
+      }
+    } catch {
+      setAiStatus('not_configured');
+    } finally {
+      setSending(false);
+    }
+
     const lowStock = inventoryLots.filter((l) => l.quantity < l.minLevel || l.recalled).length;
     const todayCnt = appointments.filter((a) => a.date === '2026-12-26').length;
     const unpaidCnt = invoices.filter((i) => i.status === 'unpaid' || i.status === 'partial').length;
-
-    let reply = `[Nội dung mô phỏng AI — Cần người dùng xem xét] Tóm tắt vận hành hôm nay: có ${todayCnt} lịch hẹn mẫu ngày 26/12, ${lowStock} lô vật tư cần chú ý (dưới định mức/thu hồi) và ${unpaidCnt} hóa đơn đang chờ thu hoặc trả một phần.`;
-    if (/chẩn đoán|thuốc|kê đơn|đau răng|diagnos|prescrib/i.test(q)) {
-      reply = '[Cảnh báo an toàn] Trợ lý AI bị nghiêm cấm tự chẩn đoán bệnh lý hoặc kê đơn thuốc. Mọi nhận định lâm sàng bắt buộc do bác sĩ Răng Hàm Mặt có chứng chỉ trực tiếp thăm khám.';
-    }
-    setMessages((prev) => [...prev, { role: 'user', text: q }, { role: 'assistant', text: reply }]);
-    setPrompt('');
+    const fallbackText =
+      locale === 'vi'
+        ? `[Chế độ cục bộ — Gemini tùy chọn chưa bật] Tóm tắt vận hành mẫu: ${todayCnt} lịch hẹn ngày 26/12, ${lowStock} lô vật tư cần chú ý và ${unpaidCnt} hóa đơn chưa tất toán.`
+        : `[Local fallback — optional Gemini not configured] Demo ops summary: ${todayCnt} appointments on 26/12, ${lowStock} inventory lots flagged, and ${unpaidCnt} unpaid/partial invoices.`;
+    setMessages((prev) => [...prev, { role: 'assistant', tag: 'LOCAL_FALLBACK', text: fallbackText }]);
   };
 
   return (
     <div className="space-y-5 max-w-3xl">
       <SectionHeading
-        title="Trợ lý AI DENHUB (Chế độ Demo an toàn)"
-        subtitle="Gắn nhãn rõ nội dung do AI tạo. Tách biệt hoàn toàn dữ liệu bệnh án định danh."
+        title={locale === 'vi' ? 'Trợ lý AI DENHUB (Tùy chọn & An toàn)' : 'DENHUB AI Assistant (Optional & Safe)'}
+        subtitle={
+          locale === 'vi'
+            ? `Trạng thái: ${aiStatus === 'gemini_server' ? 'Đã kết nối Gemini máy chủ' : aiStatus === 'not_configured' ? 'NOT_CONFIGURED (chạy cục bộ)' : 'Sẵn sàng kiểm tra /api/ai/assistant'}`
+            : `Status: ${aiStatus === 'gemini_server' ? 'Server Gemini active' : aiStatus === 'not_configured' ? 'NOT_CONFIGURED (local fallback)' : 'Ready to call /api/ai/assistant'}`
+        }
       />
       <div className="bg-[#FEF3F2] border border-[#FECDCA] rounded-md p-3.5 text-xs text-[#B42318] flex items-start gap-2">
         <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-        <span>Chế độ an toàn: không kết nối nhà cung cấp AI bên ngoài và không gửi dữ liệu y tế cá nhân. Chỉ hỗ trợ tổng hợp vận hành giả lập cục bộ.</span>
+        <span>
+          {locale === 'vi'
+            ? 'Không chẩn đoán bệnh, không kê đơn thuốc và không nhập tên/SĐT/CCCD/mã bệnh án bệnh nhân. Khi chưa cấu hình Gemini API trên máy chủ, ứng dụng vẫn hoạt động bình thường.'
+            : 'No diagnosis, no prescriptions, and do not enter patient names, phones, IDs, or medical record numbers. Core app features continue working when Gemini is not configured.'}
+        </span>
       </div>
 
       <div className="bg-white border border-[#D6E2E4] rounded-md p-4 space-y-3 min-h-[280px] max-h-[420px] overflow-y-auto">
         {messages.map((m, idx) => (
-          <div key={idx} className={`p-3 rounded-md text-xs leading-relaxed ${m.role === 'user' ? 'bg-[#EFF7F6] text-[#0F2233] ml-10' : 'bg-[#F7FAFA] border border-[#D6E2E4] text-[#3E5163] mr-10'}`}>
-            <p className="font-semibold text-[11px] mb-1">{m.role === 'user' ? 'Bạn' : 'DENHUB AI (Demo)'}</p>
+          <div
+            key={idx}
+            className={`p-3 rounded-md text-xs leading-relaxed ${
+              m.role === 'user' ? 'bg-[#EFF7F6] text-[#0F2233] ml-10' : 'bg-[#F7FAFA] border border-[#D6E2E4] text-[#3E5163] mr-10'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <p className="font-semibold text-[11px]">{m.role === 'user' ? (locale === 'vi' ? 'Bạn' : 'You') : 'DENHUB AI'}</p>
+              {m.tag && <span className="font-mono text-[10px] text-[#5D6F80]">{m.tag}</span>}
+            </div>
             <p>{m.text}</p>
           </div>
         ))}
       </div>
 
-      <form onSubmit={handleSend} className="flex gap-2">
+      <form onSubmit={(e) => void handleSend(e)} className="flex gap-2">
         <input
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Hỏi tóm tắt vận hành, tồn kho FEFO hoặc nhắc lịch..."
+          disabled={sending}
+          placeholder={
+            locale === 'vi'
+              ? 'Hỏi kiến thức vệ sinh răng miệng, hướng dẫn đặt lịch hoặc tóm tắt vận hành...'
+              : 'Ask oral hygiene education, booking guidance, or ops summary...'
+          }
           className="flex-1 h-10 px-3 text-sm bg-white border border-[#D6E2E4] rounded-md focus:outline-none focus:border-[#0B4F54]"
         />
-        <Button type="submit"><Send className="w-4 h-4" /> Gửi</Button>
+        <Button type="submit" disabled={sending}>
+          <Send className="w-4 h-4" /> {sending ? (locale === 'vi' ? 'Đang gửi' : 'Sending') : locale === 'vi' ? 'Gửi' : 'Send'}
+        </Button>
       </form>
     </div>
   );

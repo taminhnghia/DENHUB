@@ -41,6 +41,8 @@ import {
   computePayosHmacSignature,
   verifyPayosSignatureTimingSafe,
 } from '../api/webhooks/payos';
+import { evaluateSystemHealth } from '../api/health';
+import { detectClinicalRiskOrPii } from '../api/ai/assistant';
 
 let passed = 0;
 let failed = 0;
@@ -552,6 +554,48 @@ test('Migrations 007 & 008 invariants: additive RLS, locked patient intake, veri
     assert.ok(sql008.includes(`ALTER TABLE public.${tbl} ENABLE ROW LEVEL SECURITY;`), `008 missing RLS on ${tbl}`);
   }
   assert.equal(/CREATE POLICY[^\n]*ON public\.(system_owners|owner_audit_logs) FOR (INSERT|UPDATE|DELETE|ALL)/i.test(sql008), false);
+});
+
+// 12. System Health Endpoint & Optional Gemini Safety Guard Tests
+test('Health evaluator: reports honest 5-state statuses, locks PayOS/intake by default, and never leaks secrets', () => {
+  const report = evaluateSystemHealth({
+    VITE_APP_ENV: 'PRODUCTION',
+    GEMINI_API_KEY: 'super-secret-gemini-value',
+    DATABASE_URL: 'postgresql://secret-user:secret-pass@db.local/app',
+    SUPABASE_SERVICE_ROLE_KEY: 'secret-service-role-token',
+    PAYOS_CHECKSUM_KEY: 'secret-payos-checksum',
+    PAYOS_LIVE_ENABLED: 'false',
+    PATIENT_INTAKE_LOCKED: 'true',
+  });
+  const serialized = JSON.stringify(report);
+  assert.equal(serialized.includes('super-secret-gemini-value'), false);
+  assert.equal(serialized.includes('secret-pass'), false);
+  assert.equal(serialized.includes('secret-service-role-token'), false);
+  assert.equal(serialized.includes('secret-payos-checksum'), false);
+  assert.equal(report.patientIntakeLocked, true);
+  assert.equal(report.payosLiveEnabled, false);
+
+  const validStates = new Set(['NOT_CONFIGURED', 'CONFIGURED', 'CONNECTED', 'ERROR', 'MANUAL_ACTION_REQUIRED']);
+  for (const check of report.checks) {
+    assert.ok(validStates.has(check.status), `Unexpected health status ${check.status}`);
+  }
+  const ownerCheck = report.checks.find((c) => c.id === 'owner');
+  assert.equal(ownerCheck?.status, 'MANUAL_ACTION_REQUIRED');
+  const payosCheck = report.checks.find((c) => c.id === 'payos');
+  assert.equal(payosCheck?.status, 'MANUAL_ACTION_REQUIRED');
+});
+
+test('AI safety guard: blocks diagnosis/prescription prompts and redacts email, phone, ID, and ICD-10 PII', () => {
+  const diag = detectClinicalRiskOrPii('Tôi bị sưng nướu, hãy chẩn đoán và kê đơn kháng sinh');
+  assert.equal(diag.clinicalRisk, true);
+
+  const safeWithPii = detectClinicalRiskOrPii('Cách vệ sinh răng cho BN email test@example.com SĐT 0901234567 CCCD 012345678901 mã K02.1');
+  assert.equal(safeWithPii.clinicalRisk, false);
+  assert.equal(safeWithPii.hadPii, true);
+  assert.equal(safeWithPii.piiRedactedText.includes('test@example.com'), false);
+  assert.equal(safeWithPii.piiRedactedText.includes('0901234567'), false);
+  assert.equal(safeWithPii.piiRedactedText.includes('012345678901'), false);
+  assert.equal(safeWithPii.piiRedactedText.includes('K02.1'), false);
 });
 
 Promise.all(pendingTests).then(() => {

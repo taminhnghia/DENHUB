@@ -25,3 +25,8 @@
 - [ ] Chỉ đặt `PAYOS_LIVE_ENABLED=true` sau khi nhập khóa PayOS thật và test thành công chữ ký HMAC webhook.
 - [ ] Thêm rate-limit / CAPTCHA edge trước khi mở form tạo `owner_recovery_requests` công khai.
 - [ ] Chỉ mở `patient_intake_gate.allow_real_patient_intake = TRUE` sau khi hoàn tất audit bảo mật độc lập và phê duyệt pháp lý bảo vệ dữ liệu y tế/cá nhân.
+
+## E. Hướng dẫn Rollback an toàn
+1. **Rollback ứng dụng (Vercel):** Vào **Vercel → Deployments → bản ổn định trước đó (ví dụ commit `dfb2f8e1` hoặc deployment xanh gần nhất) → Promote to Production**. Không mất dữ liệu database.
+2. **Tắt nhanh tính năng nhạy cảm (không cần redeploy code):** Đặt `PAYOS_LIVE_ENABLED=false` và `PATIENT_INTAKE_LOCKED=true` trong Vercel Env (hoặc cập nhật `public.patient_intake_gate.allow_real_patient_intake = FALSE` trong Supabase), sau đó redeploy.
+3. **Database:** Migration `007` và `008` hoàn toàn **cộng thêm (additive)** và tương thích ngược; **không** chạy `DROP TABLE` hay reset DB trên Production nếu sự cố chỉ nằm ở tầng UI/API.

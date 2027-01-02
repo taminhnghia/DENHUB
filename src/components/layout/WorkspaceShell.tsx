@@ -33,9 +33,12 @@ import {
   Star,
   History,
   LogOut,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { ROLE_LABELS } from '../../services/authz';
 import { useDenhub } from '../../services/store';
+import { useTheme } from '../../hooks/useTheme';
 import { LOCALES } from '../../i18n/translations';
 import { WorkspaceLauncher } from './WorkspaceLauncher';
 
@@ -74,6 +77,7 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
   const [mobileOpen, setMobileOpen] = useState(false);
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
   const unreadCount = notifications.filter((n) => !n.read).length;
   const isPinned = pinnedRoutes.includes(route);
   const orgBranches = dataset.branches.filter(
@@ -336,6 +340,15 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
               className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs bg-[#F7FAFA] border border-[#D6E2E4] rounded hover:border-[#0B4F54] cursor-pointer"
             >
               <Command className="w-3.5 h-3.5" /> Ctrl+K
+            </button>
+
+            <button
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              className="p-1.5 rounded border border-[#D6E2E4] bg-white text-[#3E5163] hover:border-[#0B4F54] cursor-pointer"
+            >
+              {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
             </button>
 
             <select

@@ -1,13 +1,19 @@
-import React from 'react';
-import { Lock, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Lock, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Activity } from 'lucide-react';
 import { useDenhub } from '../../services/store';
 import { PRIVATE_MEDICAL_BUCKETS, PUBLIC_ASSET_BUCKETS } from '../../services/productionContracts';
 import { isSupabaseAuthConfigured } from '../../services/supabaseAuth';
 import { Button, SectionHeading, StatCell } from '../../components/ui/Primitives';
 
-type SetupStatus = 'CONNECTED' | 'NOT CONFIGURED' | 'ERROR' | 'OPTIONAL' | 'VERIFICATION REQUIRED';
+export type SetupStatus =
+  | 'NOT_CONFIGURED'
+  | 'CONFIGURED'
+  | 'CONNECTED'
+  | 'ERROR'
+  | 'MANUAL_ACTION_REQUIRED';
 
 interface SetupRow {
+  id: string;
   service: string;
   envKeys: string;
   status: SetupStatus;
@@ -15,159 +21,237 @@ interface SetupRow {
   note: string;
 }
 
+interface HealthApiPayload {
+  ok: boolean;
+  version: string;
+  commit: string;
+  environment: string;
+  timestamp: string;
+  patientIntakeLocked: boolean;
+  payosLiveEnabled: boolean;
+  checks: { id: string; label: string; status: SetupStatus; detail: string; requiredForLive: boolean }[];
+}
+
 const STATUS_STYLE: Record<SetupStatus, string> = {
   CONNECTED: 'bg-[#E9F7F1] text-[#117A54] border-[#B7E4CF]',
-  'NOT CONFIGURED': 'bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]',
+  CONFIGURED: 'bg-[#EFF8FF] text-[#175CD3] border-[#B2DDFF]',
+  NOT_CONFIGURED: 'bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]',
   ERROR: 'bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]',
-  OPTIONAL: 'bg-[#F7FAFA] text-[#5D6F80] border-[#D6E2E4]',
-  'VERIFICATION REQUIRED': 'bg-[#FFF8EB] text-[#7A4404] border-[#F2D399]',
+  MANUAL_ACTION_REQUIRED: 'bg-[#FFF8EB] text-[#7A4404] border-[#F2D399]',
 };
 
 export const SystemSetupPage: React.FC = () => {
-  const { activeAccount, envMode, navigate, pushToast } = useDenhub();
-  const isAdmin = activeAccount.activeRole === 'platform_admin' || activeAccount.activeRole === 'super_admin';
+  const { activeAccount, envMode, navigate, pushToast, locale } = useDenhub();
+  const isAdmin =
+    activeAccount.activeRole === 'platform_admin' ||
+    activeAccount.activeRole === 'super_admin' ||
+    (activeAccount.activeRole as string) === 'super_owner';
+
+  const [probeLoading, setProbeLoading] = useState(false);
+  const [healthReport, setHealthReport] = useState<HealthApiPayload | null>(null);
+  const [probeError, setProbeError] = useState('');
+
+  const runHealthProbe = useCallback(async (showToast = false) => {
+    setProbeLoading(true);
+    setProbeError('');
+    try {
+      const res = await fetch('/api/health', { cache: 'no-store' });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        setHealthReport(null);
+        setProbeError(
+          locale === 'vi'
+            ? 'Môi trường hiện tại không chạy serverless /api/health (đang ở Vite preview tĩnh). Trạng thái dưới đây chỉ phản ánh kiểm tra cục bộ.'
+            : 'Current runtime does not serve serverless /api/health (static preview). Statuses below reflect local checks only.',
+        );
+        return;
+      }
+      const data = (await res.json()) as HealthApiPayload;
+      setHealthReport(data);
+      if (showToast) {
+        pushToast(
+          locale === 'vi'
+            ? `Đã kiểm tra /api/health (${data.checks.length} hạng mục, không trả secret).`
+            : `Checked /api/health (${data.checks.length} items, zero secrets exposed).`,
+          'ok',
+        );
+      }
+    } catch {
+      setHealthReport(null);
+      setProbeError(
+        locale === 'vi'
+          ? 'Không kết nối được /api/health. Không hiển thị CONNECTED giả.'
+          : 'Could not reach /api/health. Refusing to report simulated CONNECTED status.',
+      );
+    } finally {
+      setProbeLoading(false);
+    }
+  }, [locale, pushToast]);
+
+  useEffect(() => {
+    if (isAdmin) {
+      void runHealthProbe(false);
+    }
+  }, [isAdmin, runHealthProbe]);
 
   if (!isAdmin) {
     return (
       <div className="max-w-md mx-auto my-20 bg-white border border-[#D6E2E4] rounded-md p-6 text-center space-y-3">
         <ShieldAlert className="w-8 h-8 text-[#B42318] mx-auto" />
-        <h1 className="text-base font-bold text-[#0F2233]">Truy cập bị từ chối</h1>
+        <h1 className="text-base font-bold text-[#0F2233]">
+          {locale === 'vi' ? 'Truy cập bị từ chối' : 'Access denied'}
+        </h1>
         <p className="text-xs text-[#5D6F80]">
-          Trang <code>/admin/system/setup</code> chỉ dành riêng cho vai trò <strong>Platform Admin</strong> hoặc <strong>Super Admin</strong>.
+          {locale === 'vi'
+            ? 'Trang /admin/system/setup chỉ dành cho Super Owner, Super Admin hoặc Platform Admin.'
+            : '/admin/system/setup is restricted to Super Owner, Super Admin, or Platform Admin.'}
         </p>
-        <Button size="sm" variant="secondary" onClick={() => navigate('/workspace/clinic')}>Quay lại Workspace</Button>
+        <Button size="sm" variant="secondary" onClick={() => navigate('/workspace/clinic')}>
+          {locale === 'vi' ? 'Quay lại Workspace' : 'Back to Workspace'}
+        </Button>
       </div>
     );
   }
 
   const supabaseAuthReady = isSupabaseAuthConfigured();
 
+  const findLive = (id: string) => healthReport?.checks.find((c) => c.id === id);
+
   const rows: SetupRow[] = [
     {
+      id: 'database',
       service: 'Database (Supabase PostgreSQL)',
       envKeys: 'DATABASE_URL, SUPABASE_SERVICE_ROLE_KEY',
-      status: 'NOT CONFIGURED',
-      location: 'supabase/DENHUB_PRODUCTION_SETUP.sql',
-      note: 'Chạy 1 file SQL transaction duy nhất trên DB mới, sau đó kiểm thử âm tính RLS.',
+      status: findLive('database')?.status ?? 'NOT_CONFIGURED',
+      location: 'hedpqmuqjtsowjvnagth.supabase.co · migrations 007–008',
+      note: findLive('database')?.detail ?? 'Giữ nguyên baseline 68 bảng; chỉ chạy migration bổ sung 007 & 008.',
     },
     {
+      id: 'auth',
       service: 'Authentication (Supabase Auth + MFA)',
       envKeys: 'VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY',
-      status: supabaseAuthReady ? 'CONNECTED' : 'NOT CONFIGURED',
+      status: findLive('auth')?.status ?? (supabaseAuthReady ? 'CONFIGURED' : 'NOT_CONFIGURED'),
       location: 'Supabase Dashboard + Vercel Env',
-      note: supabaseAuthReady
-        ? 'Client REST đã nhận URL/anon key (phiên giữ trong bộ nhớ). Cần bật MFA & kiểm thử live.'
-        : 'Tắt tài khoản demo trước khi mở thương mại.',
+      note: findLive('auth')?.detail ?? (supabaseAuthReady ? 'URL & anon key đã có; cần kiểm thử xác minh email & MFA live.' : 'Chưa cấu hình biến môi trường Auth.'),
     },
     {
+      id: 'storage',
       service: 'Storage (6 Private + 3 Public Buckets)',
       envKeys: 'SUPABASE_STORAGE_BUCKET_MEDICAL, STORAGE_SIGNED_URL_TTL_SECONDS',
-      status: 'NOT CONFIGURED',
+      status: findLive('storage')?.status ?? 'MANUAL_ACTION_REQUIRED',
       location: 'DENHUB_PRODUCTION_SETUP.sql + Supabase Storage',
-      note: `${PRIVATE_MEDICAL_BUCKETS.length} private medical buckets khóa chặt theo org/patient UUID & Signed URL 60–300s.`,
+      note: findLive('storage')?.detail ?? `${PRIVATE_MEDICAL_BUCKETS.length} private buckets khóa theo org/patient UUID & Signed URL ngắn hạn.`,
     },
     {
-      service: 'PostGIS Geospatial Extension',
-      envKeys: 'DATABASE_URL (extension postgis)',
-      status: 'NOT CONFIGURED',
-      location: 'DENHUB_PRODUCTION_SETUP.sql',
-      note: 'Dùng cho truy vấn bán kính phòng khám thật phía máy chủ.',
-    },
-    {
-      service: 'PayOS Payment Gateway',
-      envKeys: 'PAYOS_CLIENT_ID, PAYOS_API_KEY, PAYOS_CHECKSUM_KEY',
-      status: 'NOT CONFIGURED',
-      location: 'Vercel Server Env (Secret)',
-      note: 'Bắt buộc xác minh HMAC trên backend; không giao dịch thật khi chưa duyệt.',
-    },
-    {
-      service: 'SMTP / Email Templates',
-      envKeys: 'SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM',
-      status: 'NOT CONFIGURED',
-      location: 'Mail provider + Vercel Server Env',
-      note: '10 template đã lọc dữ liệu lâm sàng nhạy cảm.',
-    },
-    {
+      id: 'maps',
       service: 'Maps (OpenFreeMap / Leaflet OSM)',
       envKeys: 'MAP_STYLE_URL',
-      status: 'CONNECTED',
-      location: 'Default keyless provider',
-      note: 'MapLibre Liberty + Leaflet/OSM dự phòng hoạt động ngay trong DEMO.',
+      status: findLive('maps')?.status ?? 'CONNECTED',
+      location: 'Keyless provider',
+      note: findLive('maps')?.detail ?? 'MapLibre Liberty + Leaflet/OSM dự phòng hoạt động không cần key bắt buộc.',
     },
     {
-      service: 'Optional AI (Gemini API)',
+      id: 'notifications',
+      service: 'Notifications (SMTP / Web Push)',
+      envKeys: 'SMTP_HOST, SMTP_USER, SMTP_PASSWORD, PUSH_VAPID_PUBLIC_KEY',
+      status: findLive('notifications')?.status ?? 'NOT_CONFIGURED',
+      location: 'Vercel Server Env',
+      note: findLive('notifications')?.detail ?? '10 template email đã lọc PII; chờ cấu hình SMTP/VAPID thật.',
+    },
+    {
+      id: 'payos',
+      service: 'PayOS Payment Gateway & HMAC Webhook',
+      envKeys: 'PAYOS_LIVE_ENABLED, PAYOS_CLIENT_ID, PAYOS_API_KEY, PAYOS_CHECKSUM_KEY',
+      status: findLive('payos')?.status ?? 'MANUAL_ACTION_REQUIRED',
+      location: '/api/webhooks/payos.ts',
+      note: findLive('payos')?.detail ?? 'Đang khóa HTTP 503 đến khi nhập khóa merchant & xác minh chữ ký HMAC.',
+    },
+    {
+      id: 'gemini',
+      service: 'Gemini AI Assistant (Optional)',
       envKeys: 'GEMINI_API_KEY',
-      status: 'OPTIONAL',
-      location: 'Server-side Secret',
-      note: 'Hệ thống hoạt động đầy đủ khi không có AI. Không gửi hồ sơ bệnh nhân.',
+      status: findLive('gemini')?.status ?? 'NOT_CONFIGURED',
+      location: '/api/ai/assistant.ts (Server Secret)',
+      note: findLive('gemini')?.detail ?? 'Tùy chọn giáo dục sức khỏe & vận hành; không chẩn đoán/kê đơn.',
     },
     {
-      service: 'Domain & Vercel Deployment',
-      envKeys: 'APP_URL, NEXT_PUBLIC_SITE_URL',
-      status: 'VERIFICATION REQUIRED',
+      id: 'owner',
+      service: 'TIM Master Owner (SUPER_OWNER)',
+      envKeys: 'TIM_MASTER_OWNER_EMAIL',
+      status: findLive('owner')?.status ?? 'MANUAL_ACTION_REQUIRED',
+      location: '/admin/owner · migration 008',
+      note: findLive('owner')?.detail ?? 'taminhnghia.com@gmail.com đang pending_verification đến khi xác minh email + gọi RPC.',
+    },
+    {
+      id: 'security',
+      service: 'Patient Intake Security Gate',
+      envKeys: 'PATIENT_INTAKE_LOCKED',
+      status: findLive('security')?.status ?? 'CONFIGURED',
+      location: 'public.patient_intake_gate',
+      note: findLive('security')?.detail ?? 'Khóa FALSE đến khi hoàn tất audit bảo mật độc lập & phê duyệt pháp lý.',
+    },
+    {
+      id: 'deployment',
+      service: 'Deployment (Vercel Production)',
+      envKeys: 'APP_URL, NEXT_PUBLIC_SITE_URL, VERCEL_GIT_COMMIT_SHA',
+      status: findLive('deployment')?.status ?? 'MANUAL_ACTION_REQUIRED',
       location: 'https://denhub-iota.vercel.app/',
-      note: 'Cần xác nhận live deploy, deep links và HTTP security headers từ Vercel.',
-    },
-    {
-      service: 'Security & Legal Compliance',
-      envKeys: 'SENTRY_DSN, WAF / Rate Limit',
-      status: 'VERIFICATION REQUIRED',
-      location: 'Independent audit & Legal review',
-      note: 'Bắt buộc pentest độc lập và rà soát pháp lý dữ liệu cá nhân y tế.',
-    },
-    {
-      service: 'Backup & Disaster Recovery',
-      envKeys: 'Supabase automated PITR / pg_dump',
-      status: 'NOT CONFIGURED',
-      location: 'Supabase Pro / Ops Runbook',
-      note: 'Thiết lập sao lưu định kỳ và diễn tập khôi phục.',
+      note: findLive('deployment')?.detail ?? 'Cần xác nhận live deploy, deep links và HTTP security headers trên Vercel.',
     },
   ];
 
-  const connectedCount = rows.filter((r) => r.status === 'CONNECTED').length;
-  const unconfiguredCount = rows.filter((r) => r.status === 'NOT CONFIGURED').length;
-  const verifyOrOptionalCount = rows.filter((r) => r.status === 'VERIFICATION REQUIRED' || r.status === 'OPTIONAL').length;
+  const connectedCount = rows.filter((r) => r.status === 'CONNECTED' || r.status === 'CONFIGURED').length;
+  const unconfiguredCount = rows.filter((r) => r.status === 'NOT_CONFIGURED' || r.status === 'ERROR').length;
+  const manualCount = rows.filter((r) => r.status === 'MANUAL_ACTION_REQUIRED').length;
 
   const steps = [
-    'Bước 1: Mở dịch vụ (Supabase, PayOS, SMTP/Resend, Vercel).',
-    'Bước 2: Lấy URL, anon key, connection string và merchant secret.',
-    'Bước 3: Chạy supabase/DENHUB_PRODUCTION_SETUP.sql trong Supabase SQL Editor (DB mới).',
-    'Bước 4: Import .env.vercel.import.example vào Vercel Env (điền secret ở chế độ Encrypted).',
-    'Bước 5: Redeploy bản Preview và xác nhận bảng + RLS từ kết quả query cuối file SQL.',
-    'Bước 6: Chạy kiểm thử kết nối, RLS âm tính, PayOS sandbox và ký duyệt Go Live.',
+    'Bước 1: Giữ nguyên Supabase hedpqmuqjtsowjvnagth (không reset DB, không chạy lại 68 bảng).',
+    'Bước 2: Chạy migration 007 và 008 trong Supabase SQL Editor và kiểm tra rls_enabled = true.',
+    'Bước 3: Xác minh email + bật TOTP MFA cho taminhnghia.com@gmail.com rồi gọi claim_tim_super_owner().',
+    'Bước 4: Import duy nhất .env.vercel.import.example vào Vercel Env (điền secret dạng Encrypted).',
+    'Bước 5: Triển khai Vercel Production và gọi /api/health để kiểm chứng trạng thái runtime thật.',
+    'Bước 6: Giữ PAYOS_LIVE_ENABLED=false và patient_intake_gate=FALSE đến khi đủ điều kiện Go-Live.',
   ];
 
   return (
     <div className="space-y-6">
       <SectionHeading
-        title="Trình thiết lập hệ thống (/admin/system/setup)"
-        subtitle="Chỉ dành cho Platform Admin. Không hiển thị hay trả bất kỳ giá trị secret nào về trình duyệt."
+        title="System Health Center (/admin/system/setup)"
+        subtitle="Giám sát trạng thái xác minh thực tế (NOT_CONFIGURED / CONFIGURED / CONNECTED / ERROR / MANUAL_ACTION_REQUIRED). Không hiển thị secret."
         action={
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => pushToast('Đã làm mới trạng thái cấu hình cục bộ (không gọi API ngoài).', 'info')}
-          >
-            <RefreshCw className="w-3.5 h-3.5" /> Kiểm tra an toàn
+          <Button size="sm" variant="secondary" disabled={probeLoading} onClick={() => void runHealthProbe(true)}>
+            <RefreshCw className={`w-3.5 h-3.5 ${probeLoading ? 'animate-spin' : ''}`} />
+            {probeLoading ? 'Đang kiểm tra...' : 'Kiểm tra /api/health'}
           </Button>
         }
       />
 
+      {probeError && (
+        <div className="p-3.5 rounded-md bg-[#FFF8EB] border border-[#F2D399] text-xs text-[#7A4404] flex items-start gap-2">
+          <Activity className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{probeError}</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCell label="Chế độ vận hành" value={envMode} note="Tách biệt DEMO & PRODUCTION" />
-        <StatCell label="Sẵn sàng kết nối" value={`${connectedCount} / ${rows.length}`} note={supabaseAuthReady ? 'OpenFreeMap + Supabase Auth' : 'OpenFreeMap mặc định'} />
-        <StatCell label="Cần cấu hình" value={`${unconfiguredCount} / ${rows.length}`} note="Services Last phase" />
-        <StatCell label="Chờ xác minh / Tùy chọn" value={`${verifyOrOptionalCount} / ${rows.length}`} note="Domain, Audit, AI" />
+        <StatCell
+          label="Phiên bản & Commit"
+          value={healthReport ? healthReport.commit : 'local'}
+          note={healthReport?.version || 'DENHUB V7.0 + TIM Owner V1.0'}
+        />
+        <StatCell label="Connected / Configured" value={`${connectedCount} / ${rows.length}`} note={`Chế độ UI: ${envMode}`} />
+        <StatCell label="Chưa cấu hình / Lỗi" value={`${unconfiguredCount} / ${rows.length}`} note="Không giả lập CONNECTED" />
+        <StatCell label="Cần thao tác TIM" value={`${manualCount} / ${rows.length}`} note="Owner, Storage, PayOS, Deploy" />
       </div>
 
       <section className="bg-white border border-[#D6E2E4] rounded-md overflow-x-auto">
         <div className="px-4 py-3 border-b border-[#D6E2E4] flex items-center justify-between text-sm font-semibold text-[#0F2233]">
-          <span>Bảng trạng thái 11 thành phần Production</span>
+          <span>Bảng giám sát {rows.length} hạng mục hệ thống</span>
           <span className="inline-flex items-center gap-1 text-[11px] font-normal text-[#5D6F80]">
             <Lock className="w-3.5 h-3.5" /> Zero secret exposed
           </span>
         </div>
-        <table className="w-full text-xs min-w-[760px]">
+        <table className="w-full text-xs min-w-[780px]">
           <thead>
             <tr className="bg-[#F7FAFA] border-b border-[#D6E2E4] text-left text-[#5D6F80]">
               <th className="py-2.5 px-4">Thành phần</th>
@@ -179,12 +263,12 @@ export const SystemSetupPage: React.FC = () => {
           </thead>
           <tbody className="divide-y divide-[#EFF7F6]">
             {rows.map((r) => (
-              <tr key={r.service}>
+              <tr key={r.id}>
                 <td className="py-2.5 px-4 font-semibold text-[#0F2233]">{r.service}</td>
                 <td className="py-2.5 px-4 font-mono text-[11px] text-[#3E5163]">{r.envKeys}</td>
                 <td className="py-2.5 px-4 text-[#5D6F80]">{r.location}</td>
                 <td className="py-2.5 px-4">
-                  <span className={`inline-block px-2 py-0.5 text-[10px] font-mono font-semibold border rounded ${STATUS_STYLE[r.status]}`}>
+                  <span className={`inline-block px-2 py-0.5 text-[10px] font-mono font-semibold border rounded whitespace-nowrap ${STATUS_STYLE[r.status]}`}>
                     {r.status}
                   </span>
                 </td>
@@ -201,13 +285,15 @@ export const SystemSetupPage: React.FC = () => {
             <CheckCircle2 className="w-4 h-4 text-[#0B4F54]" /> Quy trình thiết lập 1 lần (6 bước)
           </h2>
           <ol className="space-y-1.5 text-xs text-[#3E5163]">
-            {steps.map((s) => <li key={s}>{s}</li>)}
+            {steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
           </ol>
         </section>
 
         <section className="bg-white border border-[#D6E2E4] rounded-md p-4 space-y-3">
           <h2 className="text-sm font-semibold text-[#0F2233] flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4 text-[#A65C08]" /> Cấu trúc Storage Buckets (DENHUB_PRODUCTION_SETUP.sql)
+            <AlertTriangle className="w-4 h-4 text-[#A65C08]" /> Cấu trúc Storage Buckets
           </h2>
           <div className="text-xs space-y-2">
             <div>

@@ -1,9 +1,11 @@
 import React from 'react';
-import { Home, Building2, MapPin, ShoppingBag, User } from 'lucide-react';
+import { Home, Building2, MapPin, ShoppingBag, User, Sun, Moon } from 'lucide-react';
 import { useDenhub } from '../../services/store';
+import { useTheme } from '../../hooks/useTheme';
 
 export const TopNav: React.FC = () => {
   const { route, navigate, tr, locale } = useDenhub();
+  const { theme, toggleTheme } = useTheme();
 
   const navItems = [
     { path: '/clinics', label: tr('navClinics'), icon: Building2 },
@@ -57,12 +59,22 @@ export const TopNav: React.FC = () => {
             })}
           </nav>
 
-          <button
-            onClick={() => navigate('/booking')}
-            className="px-4 py-2 text-xs sm:text-sm font-medium text-white bg-[#0B4F54] rounded-md hover:bg-[#083B3F] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {tr('bookNow')}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? (locale === 'vi' ? 'Chuyển sang sáng' : 'Switch to light mode') : (locale === 'vi' ? 'Chuyển sang tối' : 'Switch to dark mode')}
+              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              className="p-2 rounded-md border border-[#D6E2E4] text-[#3E5163] hover:border-[#0B4F54] cursor-pointer"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
+              onClick={() => navigate('/booking')}
+              className="px-4 py-2 text-xs sm:text-sm font-medium text-white bg-[#0B4F54] rounded-md hover:bg-[#083B3F] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {tr('bookNow')}
+            </button>
+          </div>
         </div>
       </header>
 

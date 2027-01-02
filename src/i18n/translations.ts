@@ -530,3 +530,17 @@ export function specialtyLabel(code: string, locale: Locale): string {
   if (!entry) return code;
   return locale === 'vi' ? entry.vi : entry.en;
 }
+
+export const LOCALE_ROADMAP: readonly {
+  code: string;
+  label: string;
+  status: 'complete' | 'partial' | 'planned';
+}[] = [
+  { code: 'vi', label: 'Tiếng Việt', status: 'complete' },
+  { code: 'en', label: 'English', status: 'complete' },
+  { code: 'zh-CN', label: '简体中文', status: 'partial' },
+  { code: 'ja', label: '日本語', status: 'partial' },
+  { code: 'ko', label: '한국어', status: 'partial' },
+  { code: 'es', label: 'Español', status: 'partial' },
+  { code: 'th', label: 'ไทย (Thai)', status: 'planned' },
+] as const;
