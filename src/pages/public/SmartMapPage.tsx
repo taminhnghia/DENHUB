@@ -379,7 +379,6 @@ export const SmartMapPage: React.FC = () => {
 
   const handleRetryMap = () => {
     setFallbackCount(0);
-    setEngine('maplibre');
     setProviderState('RETRYING');
     setRetryKey((k) => k + 1);
   };
@@ -609,7 +608,12 @@ export const SmartMapPage: React.FC = () => {
           </div>
 
           <button
-            onClick={() => setEngine((e) => (e === 'maplibre' ? 'leaflet' : 'maplibre'))}
+            onClick={() => {
+              setFallbackCount(0);
+              setProviderState('INITIALIZING');
+              setEngine((e) => (e === 'maplibre' ? 'leaflet' : 'maplibre'));
+            }}
+            title={locale === 'vi' ? 'Chuyển loại bản đồ' : 'Switch map engine'}
             className="h-8 px-2 bg-white border border-[#D6E2E4] rounded text-[11px] font-mono cursor-pointer"
           >
             {engine === 'maplibre' ? 'MapLibre' : 'Leaflet'}
@@ -685,8 +689,22 @@ export const SmartMapPage: React.FC = () => {
 
       {/* Split-Screen Desktop Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className={`${mobileView === 'list' ? 'hidden lg:block' : 'block'} lg:col-span-8 bg-white border border-[#D6E2E4] rounded-md overflow-hidden min-h-[460px] ${fullscreen ? 'h-[calc(100vh-200px)]' : 'h-[580px]'}`}>
+        <div className={`${mobileView === 'list' ? 'hidden lg:block' : 'block'} lg:col-span-8 relative isolate bg-white border border-[#D6E2E4] rounded-md overflow-hidden min-h-[460px] ${fullscreen ? 'h-[calc(100vh-200px)]' : 'h-[580px]'}`}>
           {renderMapCanvas()}
+          {providerState === 'PROVIDER_ERROR' && engine === 'leaflet' && (
+            <div role="alert" className="absolute top-3 left-14 right-3 z-[500] max-w-md rounded-md border border-[#D6E2E4] bg-white p-3 shadow-md text-xs">
+              <p className="font-semibold text-[#0F2233]">{locale === 'vi' ? 'Không tải được bản đồ nền đường phố.' : 'Street map tiles could not be loaded.'}</p>
+              <div className="mt-2 flex flex-wrap gap-2 items-center">
+                <Button size="sm" variant="secondary" onClick={handleRetryMap}>{ui.retry}</Button>
+                <Button size="sm" variant="secondary" onClick={() => {
+                  setFallbackCount(0);
+                  setProviderState('INITIALIZING');
+                  setEngine('maplibre');
+                }}>{locale === 'vi' ? 'Đổi bản đồ' : 'Switch map'}</Button>
+                <a className="text-[#0B4F54] underline" target="_blank" rel="noopener noreferrer" href={`https://www.openstreetmap.org/#map/${Math.round(zoom)}/${center.lat}/${center.lng}`}>{locale === 'vi' ? 'Mở bản đồ ngoài' : 'Open external map'}</a>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className={`${mobileView === 'map' ? 'hidden lg:flex' : 'flex'} lg:col-span-4 flex-col gap-3 max-h-[580px]`}>
