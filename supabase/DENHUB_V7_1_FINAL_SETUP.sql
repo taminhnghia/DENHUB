@@ -17,6 +17,60 @@
 
 BEGIN;
 
+-- Restore missing baseline authorization helpers only.
+DO $restore$
+BEGIN
+  IF to_regprocedure('public.is_platform_admin()') IS NULL THEN
+    EXECUTE $ddl$CREATE FUNCTION public.is_platform_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM public.users
+    WHERE id = auth.uid() AND is_platform_admin = TRUE
+  );
+$;$ddl$;
+  END IF;
+  IF to_regprocedure('public.is_org_member(uuid)') IS NULL THEN
+    EXECUTE $ddl$CREATE FUNCTION public.is_org_member(p_org_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT public.is_platform_admin() OR EXISTS (
+    SELECT 1 FROM public.organization_members
+    WHERE organization_id = p_org_id
+      AND user_id = auth.uid()
+      AND is_active = TRUE
+  );
+$;$ddl$;
+  END IF;
+  IF to_regprocedure('public.has_org_role(uuid,text[])') IS NULL THEN
+    EXECUTE $ddl$CREATE FUNCTION public.has_org_role(p_org_id UUID, p_roles TEXT[])
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT public.is_platform_admin() OR EXISTS (
+    SELECT 1 FROM public.organization_members
+    WHERE organization_id = p_org_id
+      AND user_id = auth.uid()
+      AND is_active = TRUE
+      AND role_id = ANY(p_roles)
+  );
+$;$ddl$;
+  END IF;
+END;
+$restore$;
+
+
 -- ============================================================================
 -- A. V7.0 CMS, PROMOTIONS, PUSH, ONE ID & INTAKE LOCK
 -- ============================================================================
