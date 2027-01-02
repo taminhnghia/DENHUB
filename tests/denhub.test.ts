@@ -682,6 +682,13 @@ test('V7.1 Map recovery & PWA cache invariants in source files', () => {
   assert.ok(leaflet.includes('invalidateSize'), 'LeafletFallbackCanvas missing invalidateSize()');
   assert.ok(leaflet.includes('zoomend'), 'LeafletFallbackCanvas missing zoomend dynamic re-clustering');
   assert.ok(leaflet.includes('textContent'), 'LeafletFallbackCanvas should use safe textContent for tooltips');
+  assert.ok(leaflet.includes("tileLayer.on('tileload'"), 'Raster map readiness must be based on a successful tile');
+  assert.ok(!leaflet.includes("tileLayer.on('load'"), 'Tile settlement is not proof of successful imagery');
+  assert.ok(leaflet.includes('8000'), 'Raster map must time out rather than remain silently blank');
+  const geoEngine = fs.readFileSync('src/services/geo/geoEngine.ts', 'utf8');
+  assert.ok(geoEngine.includes('https://tile.openstreetmap.org/{z}/{x}/{y}.png'), 'Use canonical OSM endpoint');
+  const smartMap = fs.readFileSync('src/pages/public/SmartMapPage.tsx', 'utf8');
+  assert.ok(smartMap.includes('Không tải được bản đồ nền đường phố'), 'Raster errors must be visible');
 
   assert.ok(fs.existsSync('src/components/map/MapErrorBoundary.tsx'), 'Missing MapErrorBoundary.tsx');
 
