@@ -18,13 +18,13 @@ Hệ sinh thái nha khoa thống nhất **DENHUB** (tổ chức thành 4 hub: **
 
 ## Phát triển & Kiểm thử cục bộ
 
-Lưu ý: repository sử dụng `bun.lock` (chưa có `package-lock.json`).
+Repository chuẩn hóa duy nhất một package manager là **`bun` (`bun@1.4.5`)** với lockfile **`bun.lock`** (đã khớp Vercel Production; **không** tạo thêm `package-lock.json` cạnh tranh).
 
 ```bash
-bun install   # hoặc npm install
-npm test
-npm run lint
-npm run build
+bun install --frozen-lockfile
+bun run test
+bun run lint
+bun run build
 ```
 
 ## Tài liệu liên quan

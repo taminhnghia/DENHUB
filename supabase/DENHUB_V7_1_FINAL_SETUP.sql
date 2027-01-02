@@ -188,6 +188,17 @@ AS $$
   );
 $$;
 
+CREATE OR REPLACE FUNCTION public.is_super_owner_mfa()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT public.is_super_owner()
+    AND COALESCE(auth.jwt() ->> 'aal', '') = 'aal2';
+$$;
+
 CREATE OR REPLACE FUNCTION public.claim_tim_super_owner()
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -224,6 +235,12 @@ BEGIN
     RETURN jsonb_build_object('ok', FALSE, 'error', 'Verified email matching Master Owner is required');
   END IF;
 
+  IF COALESCE(auth.jwt() ->> 'aal', '') <> 'aal2' THEN
+    INSERT INTO public.owner_audit_logs (actor_user_id, action, target_user_id, target_role, outcome, reason)
+    VALUES (v_uid, 'claim_super_owner', v_uid, 'SUPER_OWNER', 'blocked', 'Verified TOTP MFA (AAL2) required before claiming SUPER_OWNER');
+    RETURN jsonb_build_object('ok', FALSE, 'error', 'Verified TOTP MFA (AAL2) is required before claiming SUPER_OWNER');
+  END IF;
+
   UPDATE public.system_owners
   SET user_id = v_uid,
       email_verified_at = v_confirmed,
@@ -235,14 +252,16 @@ BEGIN
   UPDATE public.users SET is_platform_admin = TRUE WHERE id = v_uid;
 
   INSERT INTO public.owner_audit_logs (actor_user_id, action, target_user_id, target_role, outcome, reason)
-  VALUES (v_uid, 'claim_super_owner', v_uid, 'SUPER_OWNER', 'claimed', 'Verified email matched TIM Master Owner');
+  VALUES (v_uid, 'claim_super_owner', v_uid, 'SUPER_OWNER', 'claimed', 'Verified email, immutable UUID, and TOTP MFA (AAL2) matched TIM Master Owner');
 
-  RETURN jsonb_build_object('ok', TRUE, 'status', 'verified_active', 'user_id', v_uid);
+  RETURN jsonb_build_object('ok', TRUE, 'status', 'verified_active', 'user_id', v_uid, 'aal', 'aal2');
 END;
 $$;
 
 REVOKE ALL ON FUNCTION public.claim_tim_super_owner() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.claim_tim_super_owner() TO authenticated;
+REVOKE ALL ON FUNCTION public.is_super_owner_mfa() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_super_owner_mfa() TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.protect_super_owner_record()
 RETURNS TRIGGER

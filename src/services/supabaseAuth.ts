@@ -71,13 +71,33 @@ export function getInMemoryAuthSession(): {
   hasToken: boolean;
   expiresAt: number | null;
   canRefresh: boolean;
+  aal: 'aal1' | 'aal2' | null;
 } {
   return {
     user: inMemoryUser,
     hasToken: Boolean(inMemoryAccessToken),
     expiresAt: inMemoryExpiresAt,
     canRefresh: Boolean(inMemoryRefreshToken),
+    aal: getInMemoryAuthAal(),
   };
+}
+
+/**
+ * Decodes only the non-secret `aal` claim from the in-memory Supabase JWT for UI status display.
+ * Security enforcement ALWAYS occurs server-side in PostgreSQL claim_tim_super_owner().
+ */
+export function getInMemoryAuthAal(): 'aal1' | 'aal2' | null {
+  if (!inMemoryAccessToken) return null;
+  try {
+    const parts = inMemoryAccessToken.split('.');
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const decoded = JSON.parse(globalThis.atob(padded)) as { aal?: string };
+    return decoded.aal === 'aal2' ? 'aal2' : decoded.aal === 'aal1' ? 'aal1' : null;
+  } catch {
+    return null;
+  }
 }
 
 function storeSessionTokens(data: Record<string, unknown>, fallbackEmail: string) {
@@ -468,3 +488,60 @@ export async function requestPrivateMedicalSignedUrl(
     return { ok: false, error: 'Lỗi kết nối Storage khi yêu cầu signed URL.' };
   }
 }
+
+/**
+ * Invokes PostgreSQL RPC public.claim_tim_super_owner() using the active in-memory session.
+ * Server enforces: auth.uid() UUID, confirmed email === taminhnghia.com@gmail.com, immutable binding, and AAL2 MFA.
+ */
+export async function claimTimSuperOwnerRpc(): Promise<{
+  ok: boolean;
+  status?: string;
+  userId?: string;
+  aal?: string;
+  error?: string;
+}> {
+  const cfg = readSupabaseConfig();
+  if (!cfg || !inMemoryAccessToken || !inMemoryUser?.id) {
+    return { ok: false, error: 'Cần đăng nhập Supabase Auth bằng tài khoản chủ sở hữu đã xác minh trước khi kích hoạt.' };
+  }
+  if (!inMemoryUser.emailConfirmedAt) {
+    return { ok: false, error: 'Email chưa được xác minh (email_confirmed_at trống).' };
+  }
+  if (getInMemoryAuthAal() !== 'aal2') {
+    return { ok: false, error: 'Bắt buộc xác minh TOTP MFA (AAL2) trước khi liên kết SUPER_OWNER.' };
+  }
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/rpc/claim_tim_super_owner`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${inMemoryAccessToken}`,
+      },
+      body: JSON.stringify({}),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      status?: string;
+      user_id?: string;
+      aal?: string;
+      error?: string;
+      message?: string;
+    };
+    if (!res.ok || data.ok !== true) {
+      return {
+        ok: false,
+        error: data.error || data.message || 'Máy chủ từ chối kích hoạt SUPER_OWNER.',
+      };
+    }
+    return {
+      ok: true,
+      status: data.status || 'verified_active',
+      userId: data.user_id || inMemoryUser.id,
+      aal: data.aal || 'aal2',
+    };
+  } catch {
+    return { ok: false, error: 'Lỗi kết nối Supabase RPC khi kích hoạt SUPER_OWNER.' };
+  }
+}
+

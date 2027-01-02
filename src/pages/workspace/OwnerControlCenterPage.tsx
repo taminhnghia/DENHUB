@@ -21,7 +21,11 @@ import {
   isSuperOwnerEmailMatch,
   mapDenhubRoleToTimTier,
 } from '../../services/timOwner';
-import { getInMemoryAuthSession, isSupabaseAuthConfigured } from '../../services/supabaseAuth';
+import {
+  claimTimSuperOwnerRpc,
+  getInMemoryAuthSession,
+  isSupabaseAuthConfigured,
+} from '../../services/supabaseAuth';
 import { LOCALES } from '../../i18n/translations';
 import { Button, SectionHeading, StatCell } from '../../components/ui/Primitives';
 
@@ -44,11 +48,33 @@ export const OwnerControlCenterPage: React.FC = () => {
 
   const isVi = locale === 'vi';
   const [tab, setTab] = useState<OwnerTab>('overview');
+  const [claimingOwner, setClaimingOwner] = useState(false);
+  const [claimResult, setClaimResult] = useState<{ ok: boolean; message: string } | null>(null);
   const authSession = getInMemoryAuthSession();
-  const isVerifiedOwnerSession =
-    Boolean(authSession.user?.id) &&
-    Boolean(authSession.user?.emailConfirmedAt) &&
-    isSuperOwnerEmailMatch(authSession.user?.email);
+  const emailMatchesOwner = isSuperOwnerEmailMatch(authSession.user?.email);
+  const emailConfirmed = Boolean(authSession.user?.emailConfirmedAt);
+  const hasUuid = Boolean(authSession.user?.id);
+  const hasAal2Mfa = authSession.aal === 'aal2';
+  const isVerifiedOwnerSession = hasUuid && emailConfirmed && emailMatchesOwner;
+  const canInvokeClaimRpc = isVerifiedOwnerSession && hasAal2Mfa && authSession.hasToken;
+
+  const handleClaimSuperOwner = async () => {
+    setClaimingOwner(true);
+    setClaimResult(null);
+    const res = await claimTimSuperOwnerRpc();
+    setClaimingOwner(false);
+    if (res.ok) {
+      const msg = isVi
+        ? `Đã liên kết SUPER_OWNER (verified_active) cho UUID ${res.userId} kèm MFA (AAL2).`
+        : `Linked SUPER_OWNER (verified_active) for UUID ${res.userId} with MFA (AAL2).`;
+      setClaimResult({ ok: true, message: msg });
+      pushToast(msg, 'ok');
+    } else {
+      const msg = res.error || (isVi ? 'Không thể kích hoạt SUPER_OWNER.' : 'Could not claim SUPER_OWNER.');
+      setClaimResult({ ok: false, message: msg });
+      pushToast(msg, 'warn');
+    }
+  };
 
   const actorTier = mapDenhubRoleToTimTier(activeAccount.activeRole);
   const canPreviewInDemo =
@@ -157,6 +183,50 @@ export const OwnerControlCenterPage: React.FC = () => {
 
       {tab === 'overview' && (
         <div className="space-y-4">
+          <div className="bg-white border border-[#D6E2E4] rounded-md p-4 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[#0F2233] flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#0B4F54]" />
+                  {isVi ? 'Kích hoạt SUPER_OWNER (Email + UUID + TOTP MFA)' : 'SUPER_OWNER Activation (Email + UUID + TOTP MFA)'}
+                </h2>
+                <p className="text-[#5D6F80] mt-0.5">
+                  {isVi
+                    ? 'Máy chủ PostgreSQL bắt buộc xác minh cả 3 điều kiện trước khi gọi claim_tim_super_owner().'
+                    : 'PostgreSQL enforces all 3 requirements server-side before claim_tim_super_owner() succeeds.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {!canInvokeClaimRpc && (
+                  <Button size="sm" variant="secondary" onClick={() => navigate('/onboarding')}>
+                    {isVi ? 'Đăng nhập / Bật MFA' : 'Sign in / Verify MFA'}
+                  </Button>
+                )}
+                <Button size="sm" disabled={!canInvokeClaimRpc || claimingOwner} onClick={handleClaimSuperOwner}>
+                  {claimingOwner
+                    ? isVi ? 'Đang kích hoạt...' : 'Activating...'
+                    : isVi ? 'Liên kết SUPER_OWNER' : 'Claim SUPER_OWNER'}
+                </Button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2 font-mono text-[11px]">
+              <div className={`px-3 py-2 rounded border ${emailMatchesOwner && emailConfirmed ? 'bg-[#E9F7F1] border-[#B7E4CF] text-[#117A54]' : 'bg-[#F7FAFA] border-[#D6E2E4] text-[#5D6F80]'}`}>
+                1. Email: {emailMatchesOwner && emailConfirmed ? 'VERIFIED' : 'PENDING'} ({TIM_MASTER_OWNER_SPEC.ownerEmail})
+              </div>
+              <div className={`px-3 py-2 rounded border ${hasUuid ? 'bg-[#E9F7F1] border-[#B7E4CF] text-[#117A54]' : 'bg-[#F7FAFA] border-[#D6E2E4] text-[#5D6F80]'}`}>
+                2. UUID: {hasUuid ? authSession.user?.id.slice(0, 8) + '…' : 'NOT_SIGNED_IN'}
+              </div>
+              <div className={`px-3 py-2 rounded border ${hasAal2Mfa ? 'bg-[#E9F7F1] border-[#B7E4CF] text-[#117A54]' : 'bg-[#F7FAFA] border-[#D6E2E4] text-[#5D6F80]'}`}>
+                3. TOTP MFA: {hasAal2Mfa ? 'AAL2 VERIFIED' : authSession.aal === 'aal1' ? 'AAL1 (CHƯA XÁC MINH MFA)' : 'PENDING'}
+              </div>
+            </div>
+            {claimResult && (
+              <div className={`px-3 py-2 rounded border text-xs ${claimResult.ok ? 'bg-[#E9F7F1] border-[#B7E4CF] text-[#117A54]' : 'bg-[#FEF3F2] border-[#FECDCA] text-[#B42318]'}`}>
+                {claimResult.message}
+              </div>
+            )}
+          </div>
+
           <div className="bg-white border border-[#D6E2E4] rounded-md overflow-x-auto">
             <div className="px-4 py-3 border-b border-[#D6E2E4] flex items-center justify-between">
               <h2 className="text-sm font-semibold text-[#0F2233] flex items-center gap-2">

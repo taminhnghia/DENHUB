@@ -34,6 +34,7 @@ import {
 } from '../src/services/productionContracts';
 import {
   buildMedicalStorageObjectPath,
+  claimTimSuperOwnerRpc,
   submitOnboardingApplication,
   requestPrivateMedicalSignedUrl,
 } from '../src/services/supabaseAuth';
@@ -694,8 +695,21 @@ test('V7.1 Map recovery & PWA cache invariants in source files', () => {
   assert.ok(mainTsx.includes('vite:preloadError'), 'main.tsx missing vite:preloadError handler');
   assert.ok(mainTsx.includes('denhub_chunk_reload_v7_1'), 'main.tsx missing bounded reload flag');
 
-  const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')) as { version: string };
+  const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')) as { version: string; packageManager?: string };
   assert.equal(pkg.version, '7.1.0');
+  assert.equal(pkg.packageManager, 'bun@1.4.5');
+
+  const sql = fs.readFileSync('supabase/DENHUB_V7_1_FINAL_SETUP.sql', 'utf8');
+  assert.ok(sql.includes("auth.jwt() ->> 'aal'"), 'claim_tim_super_owner must enforce AAL2 MFA');
+  assert.ok(sql.includes('is_super_owner_mfa'), 'Missing is_super_owner_mfa() helper');
+
+  const health = evaluateSystemHealth({ VITE_APP_ENV: 'PRODUCTION' });
+  assert.equal(health.version, 'DENHUB V7.1.0 + TIM Owner V1.0');
+});
+
+test('V7.1 claimTimSuperOwnerRpc: fails closed without authenticated verified AAL2 session', async () => {
+  const res = await claimTimSuperOwnerRpc();
+  assert.equal(res.ok, false);
 });
 
 Promise.all(pendingTests).then(() => {

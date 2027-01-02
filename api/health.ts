@@ -1,5 +1,5 @@
 /**
- * DENHUB V7.0 — Serverless System Health Endpoint (/api/health)
+ * DENHUB V7.1.0 — Serverless System Health Endpoint (/api/health)
  *
  * Security rules:
  * - Never returns API keys, tokens, DSNs, connection strings, or PII.
@@ -65,7 +65,7 @@ export function evaluateSystemHealth(env: Record<string, string | undefined>): S
       status: hasDbUrl && hasServiceRole ? 'CONFIGURED' : 'NOT_CONFIGURED',
       detail:
         hasDbUrl && hasServiceRole
-          ? 'Server env keys present. Run live RLS & migration 007/008 verification before opening intake.'
+          ? 'Server env keys present. Run DENHUB_V7_1_FINAL_SETUP.sql and live RLS check before opening intake.'
           : 'Missing DATABASE_URL or server service key. Existing 68-table baseline must not be reset.',
       requiredForLive: true,
     },
@@ -126,7 +126,7 @@ export function evaluateSystemHealth(env: Record<string, string | undefined>): S
       id: 'owner',
       label: 'TIM Master Owner (SUPER_OWNER)',
       status: 'MANUAL_ACTION_REQUIRED',
-      detail: 'taminhnghia.com@gmail.com stays pending_verification until live email verification + claim_tim_super_owner() RPC.',
+      detail: 'taminhnghia.com@gmail.com stays pending_verification until verified email + immutable UUID + TOTP MFA (AAL2) + claim_tim_super_owner() RPC.',
       requiredForLive: true,
     },
     {
@@ -150,7 +150,7 @@ export function evaluateSystemHealth(env: Record<string, string | undefined>): S
   const hasError = checks.some((c) => c.status === 'ERROR');
   return {
     ok: !hasError,
-    version: 'DENHUB V7.0 + TIM Owner V1.0',
+    version: 'DENHUB V7.1.0 + TIM Owner V1.0',
     commit,
     environment,
     timestamp: new Date().toISOString(),
