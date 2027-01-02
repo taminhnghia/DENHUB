@@ -71,23 +71,31 @@ const LeafletFallbackCanvas: React.FC<LeafletFallbackCanvasProps> = ({
     });
 
     const tileLayer = L.tileLayer(MapProviderService.osmTileUrl, {
-      attribution: '© OpenStreetMap contributors',
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
       maxZoom: 18,
     });
 
     let tileErrors = 0;
     let tileLoaded = false;
+    const watchdog = window.setTimeout(() => {
+      if (!disposed && !tileLoaded) {
+        onStateChangeRef.current('PROVIDER_ERROR', 'OpenStreetMap raster tiles did not load within 8 seconds.');
+      }
+    }, 8000);
     tileLayer.on('tileerror', () => {
       if (disposed) return;
       tileErrors += 1;
-      if (!tileLoaded && tileErrors >= 6) {
+      if (!tileLoaded && tileErrors >= 3) {
         onStateChangeRef.current('PROVIDER_ERROR', 'Unable to load OpenStreetMap raster tiles.');
       }
     });
-    tileLayer.on('load', () => {
-      if (disposed) return;
+    // Leaflet "load" also fires after failed tiles settle. Only tileload proves
+    // an actual raster image was loaded, and permits recovery after a timeout.
+    tileLayer.on('tileload', () => {
+      if (disposed || tileLoaded) return;
       tileLoaded = true;
-      onStateChangeRef.current('DEGRADED', 'Leaflet + OpenStreetMap fallback loaded.');
+      window.clearTimeout(watchdog);
+      onStateChangeRef.current('READY', 'Leaflet + OpenStreetMap raster tile loaded.');
     });
 
     tileLayer.addTo(map);
@@ -127,10 +135,11 @@ const LeafletFallbackCanvas: React.FC<LeafletFallbackCanvasProps> = ({
       });
     }
 
-    onStateChangeRef.current('DEGRADED', 'Starting Leaflet + OpenStreetMap fallback.');
+    if (!tileLoaded) onStateChangeRef.current('INITIALIZING', 'Loading Leaflet + OpenStreetMap raster tiles.');
 
     return () => {
       disposed = true;
+      window.clearTimeout(watchdog);
       ro?.disconnect();
       map.remove();
       mapRef.current = null;
