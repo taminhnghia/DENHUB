@@ -77,10 +77,11 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /^https:\/\/(tiles\.openfreemap\.org|tile\.openstreetmap\.org|[abc]\.tile\.openstreetmap\.org)\/.*/i,
+              // OSM raster tiles use the browser HTTP cache; opaque SW entries can hide tile failures.
+              urlPattern: /^https:\/\/tiles\.openfreemap\.org\/.*/i,
               handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'denhub-v7.1-map-tiles',
+                cacheName: 'denhub-v7.1-vector-tiles',
                 expiration: {
                   maxEntries: 250,
                   maxAgeSeconds: 60 * 60 * 24 * 3,

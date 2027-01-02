@@ -22,7 +22,7 @@ export const MapProviderService = {
     positron: 'https://tiles.openfreemap.org/styles/positron',
     bright: 'https://tiles.openfreemap.org/styles/bright',
   } as Record<MapStyleId, string>,
-  osmTileUrl: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  osmTileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   attribution: '© OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors',
   getStyleUrl(styleId: MapStyleId): string {
     return this.openFreeMapStyles[styleId] || this.openFreeMapStyles.liberty;
