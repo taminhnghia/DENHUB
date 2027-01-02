@@ -419,11 +419,9 @@ DROP POLICY IF EXISTS intake_gate_read ON public.patient_intake_gate;
 DROP POLICY IF EXISTS intake_gate_admin_update ON public.patient_intake_gate;
 CREATE POLICY intake_gate_read ON public.patient_intake_gate FOR SELECT USING (TRUE);
 CREATE POLICY intake_gate_admin_update ON public.patient_intake_gate
-  FOR UPDATE USING (public.is_platform_admin())
-  WITH CHECK (
-    public.is_platform_admin()
-    AND (allow_real_patient_intake = FALSE OR (security_audit_signed_at IS NOT NULL AND legal_compliance_signed_at IS NOT NULL))
-  );
+  FOR UPDATE TO authenticated USING (public.is_platform_admin())
+  WITH CHECK (public.is_platform_admin() AND allow_real_patient_intake = FALSE
+    AND security_audit_signed_at IS NULL AND legal_compliance_signed_at IS NULL);
 
 DROP POLICY IF EXISTS tim_hierarchy_read ON public.tim_role_hierarchy;
 CREATE POLICY tim_hierarchy_read ON public.tim_role_hierarchy FOR SELECT USING (TRUE);
