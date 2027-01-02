@@ -29,10 +29,19 @@ export interface SupabaseAuthResult {
   error?: string;
 }
 
+export interface MfaFactor {
+  id: string;
+  friendlyName: string;
+  factorType: 'totp';
+  status: 'verified' | 'unverified';
+}
+
 let inMemoryAccessToken: string | null = null;
+let inMemoryRefreshToken: string | null = null;
+let inMemoryExpiresAt: number | null = null;
 let inMemoryUser: SupabaseAuthUser | null = null;
 
-function readSupabaseConfig(): { url: string; anonKey: string } | null {
+export function readPublicSupabaseConfig(): { url: string; anonKey: string } | null {
   const env = (import.meta as { env?: Record<string, string | undefined> }).env || {};
   const url = (env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const anonKey = (env.VITE_SUPABASE_ANON_KEY || '').trim();
@@ -45,12 +54,47 @@ function readSupabaseConfig(): { url: string; anonKey: string } | null {
   return { url, anonKey };
 }
 
+function readSupabaseConfig() {
+  return readPublicSupabaseConfig();
+}
+
+export function getInMemoryAccessToken(): string | null {
+  return inMemoryAccessToken;
+}
+
 export function isSupabaseAuthConfigured(): boolean {
   return readSupabaseConfig() !== null;
 }
 
-export function getInMemoryAuthSession(): { user: SupabaseAuthUser | null; hasToken: boolean } {
-  return { user: inMemoryUser, hasToken: Boolean(inMemoryAccessToken) };
+export function getInMemoryAuthSession(): {
+  user: SupabaseAuthUser | null;
+  hasToken: boolean;
+  expiresAt: number | null;
+  canRefresh: boolean;
+} {
+  return {
+    user: inMemoryUser,
+    hasToken: Boolean(inMemoryAccessToken),
+    expiresAt: inMemoryExpiresAt,
+    canRefresh: Boolean(inMemoryRefreshToken),
+  };
+}
+
+function storeSessionTokens(data: Record<string, unknown>, fallbackEmail: string) {
+  const token = typeof data.access_token === 'string' ? data.access_token : null;
+  const refresh = typeof data.refresh_token === 'string' ? data.refresh_token : null;
+  const expiresIn = typeof data.expires_in === 'number' ? data.expires_in : null;
+  const rawUser = (data.user || data) as Record<string, unknown>;
+  if (token) inMemoryAccessToken = token;
+  if (refresh) inMemoryRefreshToken = refresh;
+  if (expiresIn) inMemoryExpiresAt = Date.now() + expiresIn * 1000;
+  if (typeof rawUser?.id === 'string') {
+    inMemoryUser = {
+      id: rawUser.id,
+      email: typeof rawUser.email === 'string' ? rawUser.email : fallbackEmail,
+      emailConfirmedAt: typeof rawUser.email_confirmed_at === 'string' ? rawUser.email_confirmed_at : null,
+    };
+  }
 }
 
 export async function signUpWithSupabase(
@@ -118,15 +162,149 @@ export async function signInWithSupabase(email: string, password: string): Promi
     if (!res.ok || !data.access_token) {
       return { ok: false, configured: true, error: data.error_description || data.msg || 'Email hoặc mật khẩu không đúng.' };
     }
-    inMemoryAccessToken = data.access_token;
-    inMemoryUser = {
-      id: data.user?.id || '',
-      email: data.user?.email || email,
-      emailConfirmedAt: data.user?.email_confirmed_at || null,
-    };
-    return { ok: true, configured: true, user: inMemoryUser };
+    storeSessionTokens(data, email);
+    return { ok: true, configured: true, user: inMemoryUser || undefined };
   } catch {
     return { ok: false, configured: true, error: 'Lỗi kết nối máy chủ xác thực.' };
+  }
+}
+
+export async function refreshSupabaseSession(): Promise<SupabaseAuthResult> {
+  const cfg = readSupabaseConfig();
+  if (!cfg || !inMemoryRefreshToken) {
+    return { ok: false, configured: Boolean(cfg), error: 'Không có refresh token trong phiên hiện tại.' };
+  }
+  try {
+    const res = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: cfg.anonKey,
+      },
+      body: JSON.stringify({ refresh_token: inMemoryRefreshToken }),
+    });
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok || typeof data.access_token !== 'string') {
+      return { ok: false, configured: true, error: 'Không thể làm mới phiên đăng nhập.' };
+    }
+    storeSessionTokens(data, inMemoryUser?.email || '');
+    return { ok: true, configured: true, user: inMemoryUser || undefined };
+  } catch {
+    return { ok: false, configured: true, error: 'Mất kết nối khi làm mới phiên xác thực.' };
+  }
+}
+
+export async function listSupabaseMfaFactors(): Promise<{ ok: boolean; factors: MfaFactor[]; error?: string }> {
+  const cfg = readSupabaseConfig();
+  if (!cfg || !inMemoryAccessToken) {
+    return { ok: false, factors: [], error: 'Cần đăng nhập Supabase Auth để xem MFA.' };
+  }
+  try {
+    const res = await fetch(`${cfg.url}/auth/v1/user`, {
+      headers: { apikey: cfg.anonKey, Authorization: `Bearer ${inMemoryAccessToken}` },
+    });
+    const data = (await res.json().catch(() => ({}))) as { factors?: Array<{ id: string; friendly_name?: string; factor_type?: string; status?: string }> };
+    if (!res.ok) return { ok: false, factors: [], error: 'Không thể tải danh sách yếu tố MFA.' };
+    const factors: MfaFactor[] = (data.factors || [])
+      .filter((f) => f.factor_type === 'totp')
+      .map((f) => ({
+        id: f.id,
+        friendlyName: f.friendly_name || 'DENHUB TOTP',
+        factorType: 'totp',
+        status: f.status === 'verified' ? 'verified' : 'unverified',
+      }));
+    return { ok: true, factors };
+  } catch {
+    return { ok: false, factors: [], error: 'Lỗi kết nối khi kiểm tra MFA.' };
+  }
+}
+
+export async function enrollSupabaseMfaTotp(friendlyName = 'DENHUB Authenticator'): Promise<{
+  ok: boolean;
+  factorId?: string;
+  qrCode?: string;
+  secret?: string;
+  error?: string;
+}> {
+  const cfg = readSupabaseConfig();
+  if (!cfg || !inMemoryAccessToken) {
+    return { ok: false, error: 'Cần đăng nhập Supabase Auth trước khi bật MFA.' };
+  }
+  try {
+    const res = await fetch(`${cfg.url}/auth/v1/factors`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${inMemoryAccessToken}`,
+      },
+      body: JSON.stringify({ factor_type: 'totp', friendly_name: friendlyName }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { id?: string; totp?: { qr_code?: string; secret?: string }; msg?: string };
+    if (!res.ok || !data.id) {
+      return { ok: false, error: data.msg || 'Không thể khởi tạo TOTP MFA.' };
+    }
+    return { ok: true, factorId: data.id, qrCode: data.totp?.qr_code, secret: data.totp?.secret };
+  } catch {
+    return { ok: false, error: 'Lỗi kết nối khi kích hoạt MFA.' };
+  }
+}
+
+export async function verifySupabaseMfaTotp(
+  factorId: string,
+  code: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const cfg = readSupabaseConfig();
+  if (!cfg || !inMemoryAccessToken) {
+    return { ok: false, error: 'Cần đăng nhập Supabase Auth trước khi xác minh mã MFA.' };
+  }
+  const cleanCode = code.trim();
+  if (!/^\d{6}$/.test(cleanCode)) {
+    return { ok: false, error: 'Mã xác thực TOTP phải gồm đúng 6 chữ số.' };
+  }
+  try {
+    const chRes = await fetch(`${cfg.url}/auth/v1/factors/${encodeURIComponent(factorId)}/challenge`, {
+      method: 'POST',
+      headers: { apikey: cfg.anonKey, Authorization: `Bearer ${inMemoryAccessToken}` },
+    });
+    const chData = (await chRes.json().catch(() => ({}))) as { id?: string };
+    if (!chRes.ok || !chData.id) {
+      return { ok: false, error: 'Không thể tạo thử thách MFA.' };
+    }
+    const verRes = await fetch(`${cfg.url}/auth/v1/factors/${encodeURIComponent(factorId)}/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${inMemoryAccessToken}`,
+      },
+      body: JSON.stringify({ challenge_id: chData.id, code: cleanCode }),
+    });
+    const verData = (await verRes.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!verRes.ok) {
+      return { ok: false, error: 'Mã OTP không đúng hoặc đã hết hạn.' };
+    }
+    storeSessionTokens(verData, inMemoryUser?.email || '');
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Lỗi kết nối khi xác minh MFA.' };
+  }
+}
+
+export async function unenrollSupabaseMfaFactor(factorId: string): Promise<{ ok: boolean; error?: string }> {
+  const cfg = readSupabaseConfig();
+  if (!cfg || !inMemoryAccessToken) {
+    return { ok: false, error: 'Cần đăng nhập Supabase Auth.' };
+  }
+  try {
+    const res = await fetch(`${cfg.url}/auth/v1/factors/${encodeURIComponent(factorId)}`, {
+      method: 'DELETE',
+      headers: { apikey: cfg.anonKey, Authorization: `Bearer ${inMemoryAccessToken}` },
+    });
+    if (!res.ok) return { ok: false, error: 'Không thể gỡ yếu tố MFA.' };
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Lỗi kết nối khi gỡ MFA.' };
   }
 }
 
@@ -134,6 +312,8 @@ export async function signOutFromSupabase(): Promise<void> {
   const cfg = readSupabaseConfig();
   const token = inMemoryAccessToken;
   inMemoryAccessToken = null;
+  inMemoryRefreshToken = null;
+  inMemoryExpiresAt = null;
   inMemoryUser = null;
   if (!cfg || !token) return;
   try {

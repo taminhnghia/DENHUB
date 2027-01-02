@@ -16,6 +16,7 @@ import { IMG_HERO, IMG_DENTIST, IMG_LAB, IMG_SUITE } from '../../data/seedData';
 import { formatVnd, LOCALES, specialtyLabel } from '../../i18n/translations';
 import { useDenhub } from '../../services/store';
 import { DentalAvailabilityService } from '../../services/geo/availabilityService';
+import { ECOSYSTEM_HUBS } from '../../config/ecosystemHubs';
 import { Button, SafeImage, SectionHeading } from '../../components/ui/Primitives';
 
 const FAQS = [
@@ -59,6 +60,9 @@ export const HomePage: React.FC = () => {
   const [query, setQuery] = useState('');
   const [city, setCity] = useState('');
   const [specialty, setSpecialty] = useState('');
+  const [priceBand, setPriceBand] = useState('');
+  const [minRating, setMinRating] = useState('');
+  const [only24h, setOnly24h] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [recentIds, setRecentIds] = useState<string[]>(() => {
     try {
@@ -115,8 +119,12 @@ export const HomePage: React.FC = () => {
     if (query.trim()) params.set('q', query.trim());
     if (city) params.set('city', city);
     if (specialty) params.set('specialty', specialty);
+    if (priceBand) params.set('price', priceBand);
+    if (minRating) params.set('rating', minRating);
+    if (only24h) params.set('time', '24h');
     navigate(`/clinics${params.toString() ? `?${params.toString()}` : ''}`);
   };
+  const isVi = locale === 'vi';
 
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-5 pb-8">
@@ -194,63 +202,100 @@ export const HomePage: React.FC = () => {
             </p>
           </div>
 
-          {/* Search Form */}
-          <form onSubmit={handleSearch} className="mt-7 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-            <div className="sm:col-span-5 relative">
-              <Search className="w-4 h-4 text-[#5D6F80] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={tr('searchPlaceholder')}
-                className="w-full h-10 pl-9 pr-3 text-sm bg-[#F7FAFA] border border-[#D6E2E4] rounded-md focus:outline-none focus:border-[#0B4F54]"
-              />
+          {/* Compact consumer search + filter row */}
+          <form onSubmit={handleSearch} className="mt-6 space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <div className="sm:col-span-6 relative">
+                <Search className="w-4 h-4 text-[#5D6F80] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={tr('searchPlaceholder')}
+                  className="w-full h-10 pl-9 pr-3 text-sm bg-[#F7FAFA] border border-[#D6E2E4] rounded-md focus:outline-none focus:border-[#0B4F54]"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <select
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  aria-label={isVi ? 'Tỉnh thành' : 'City'}
+                  className="w-full h-10 px-2.5 text-sm bg-[#F7FAFA] border border-[#D6E2E4] rounded-md focus:outline-none focus:border-[#0B4F54]"
+                >
+                  <option value="">{tr('allCities')}</option>
+                  {cities.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-3">
+                <Button type="submit" className="w-full h-10">
+                  {tr('searchBtn')}
+                </Button>
+              </div>
             </div>
-            <div className="sm:col-span-3">
-              <select
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="w-full h-10 px-2.5 text-sm bg-[#F7FAFA] border border-[#D6E2E4] rounded-md focus:outline-none focus:border-[#0B4F54]"
-              >
-                <option value="">{tr('allCities')}</option>
-                {cities.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-            <div className="sm:col-span-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               <select
                 value={specialty}
                 onChange={(e) => setSpecialty(e.target.value)}
-                className="w-full h-10 px-2.5 text-sm bg-[#F7FAFA] border border-[#D6E2E4] rounded-md focus:outline-none focus:border-[#0B4F54]"
+                aria-label={isVi ? 'Chuyên khoa' : 'Specialty'}
+                className="h-9 px-2 bg-[#F7FAFA] border border-[#D6E2E4] rounded-md focus:outline-none focus:border-[#0B4F54]"
               >
                 <option value="">{tr('allSpecialties')}</option>
                 {['general', 'orthodontics', 'implant', 'prosthodontics', 'endodontics', 'pediatric', 'cosmetic'].map((sp) => (
                   <option key={sp} value={sp}>{specialtyLabel(sp, locale)}</option>
                 ))}
               </select>
-            </div>
-            <div className="sm:col-span-2">
-              <Button type="submit" className="w-full h-10">
-                {tr('searchBtn')}
-              </Button>
+              <select
+                value={priceBand}
+                onChange={(e) => setPriceBand(e.target.value)}
+                aria-label={isVi ? 'Khoảng giá' : 'Price band'}
+                className="h-9 px-2 bg-[#F7FAFA] border border-[#D6E2E4] rounded-md focus:outline-none focus:border-[#0B4F54]"
+              >
+                <option value="">{isVi ? 'Mọi khoảng giá' : 'Any price'}</option>
+                <option value="$">$ · {isVi ? 'Tiết kiệm' : 'Standard'}</option>
+                <option value="$$">$$ · {isVi ? 'Trung cấp' : 'Mid-range'}</option>
+                <option value="$$$">$$$ · {isVi ? 'Cao cấp' : 'Premium'}</option>
+              </select>
+              <select
+                value={minRating}
+                onChange={(e) => setMinRating(e.target.value)}
+                aria-label={isVi ? 'Đánh giá' : 'Rating'}
+                className="h-9 px-2 bg-[#F7FAFA] border border-[#D6E2E4] rounded-md focus:outline-none focus:border-[#0B4F54]"
+              >
+                <option value="">{isVi ? 'Mọi đánh giá' : 'Any rating'}</option>
+                <option value="4.5">4.5+</option>
+                <option value="4.7">4.7+</option>
+                <option value="4.9">4.9+</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => setOnly24h((v) => !v)}
+                className={`h-9 px-2.5 rounded-md border font-medium whitespace-nowrap cursor-pointer ${
+                  only24h
+                    ? 'bg-[#0B4F54] text-white border-[#0B4F54]'
+                    : 'bg-[#F7FAFA] text-[#3E5163] border-[#D6E2E4] hover:border-[#0B4F54]'
+                }`}
+              >
+                {isVi ? 'Mở cửa 24/7' : 'Open 24/7'}
+              </button>
             </div>
           </form>
 
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#5D6F80]">
             <button onClick={() => navigate('/map')} className="hover:text-[#0B4F54] font-medium cursor-pointer">
-              Mở bản đồ nha khoa →
+              {isVi ? 'Bản đồ nha khoa →' : 'Dental Map →'}
             </button>
-            <button onClick={() => navigate('/tools')} className="hover:text-[#0B4F54] font-medium cursor-pointer">
-              Smart Tools (DT01–DT20) →
+            <button onClick={() => navigate('/services')} className="hover:text-[#0B4F54] font-medium cursor-pointer">
+              {isVi ? 'Bảng giá dịch vụ →' : 'Service Pricing →'}
             </button>
-            <button onClick={() => navigate('/workspace/odontogram')} className="hover:text-[#0B4F54] font-medium cursor-pointer">
-              Thử sơ đồ răng FDI →
+            <button onClick={() => navigate('/promotions')} className="hover:text-[#0B4F54] font-medium cursor-pointer">
+              {isVi ? 'Ưu đãi dự phòng →' : 'Preventive Offers →'}
             </button>
-            <button onClick={() => navigate('/workspace/lab')} className="hover:text-[#0B4F54] font-medium cursor-pointer">
-              DENHUB Lab →
+            <button onClick={() => navigate('/booking')} className="hover:text-[#0B4F54] font-medium cursor-pointer">
+              {isVi ? 'Đặt lịch nhanh →' : 'Quick Booking →'}
             </button>
-            <button onClick={() => navigate('/marketplace')} className="hover:text-[#0B4F54] font-medium cursor-pointer">
-              Chợ vật tư B2B →
+            <button onClick={() => navigate('/onboarding')} className="hover:text-[#0B4F54] font-medium cursor-pointer">
+              {isVi ? 'Đăng nhập One ID →' : 'One ID Sign In →'}
             </button>
           </div>
         </div>
@@ -286,6 +331,38 @@ export const HomePage: React.FC = () => {
           <p className="text-xs text-[#5D6F80]">{tr('statPatients')}</p>
           <p className="text-2xl font-semibold text-[#0F2233] mt-1 tabular-nums">{patients.length}</p>
           <p className="text-xs text-[#5D6F80] mt-1">Liên thông {appointments.length.toLocaleString('vi-VN')} lịch hẹn & {invoices.length.toLocaleString('vi-VN')} hóa đơn</p>
+        </div>
+      </section>
+
+      {/* 4 Unified Ecosystem Hubs (Preserving all 12 pillars) */}
+      <section className="mb-12">
+        <SectionHeading
+          title={isVi ? 'Bốn trung tâm hợp nhất — Một tài khoản One ID' : 'Four Unified Hubs — One ID'}
+          subtitle={
+            isVi
+              ? 'Toàn bộ 12 trụ cột nha khoa được tổ chức gọn trên một nền tảng duy nhất.'
+              : 'All 12 dental pillars organized cleanly inside one unified platform.'
+          }
+        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {ECOSYSTEM_HUBS.map((hub) => (
+            <button
+              key={hub.id}
+              type="button"
+              onClick={() => navigate(hub.primaryRoute)}
+              className="bg-white border border-[#D6E2E4] rounded-md p-5 text-left hover:border-[#0B4F54] flex flex-col justify-between cursor-pointer"
+            >
+              <div>
+                <h3 className="text-base font-semibold text-[#0F2233]">{hub.name}</h3>
+                <p className="text-xs text-[#3E5163] mt-1.5 leading-relaxed">
+                  {isVi ? hub.taglineVi : hub.taglineEn}
+                </p>
+              </div>
+              <p className="text-[11px] text-[#5D6F80] mt-4 pt-3 border-t border-[#EFF7F6]">
+                {hub.pillars.join(' · ')}
+              </p>
+            </button>
+          ))}
         </div>
       </section>
 

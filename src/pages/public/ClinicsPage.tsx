@@ -12,7 +12,9 @@ export const ClinicsPage: React.FC = () => {
   const [query, setQuery] = useState(params.get('q') || '');
   const [city, setCity] = useState(params.get('city') || '');
   const [specialty, setSpecialty] = useState(params.get('specialty') || '');
-  const [onlyOpen24h, setOnlyOpen24h] = useState(false);
+  const [priceBand, setPriceBand] = useState(params.get('price') || '');
+  const [minRating, setMinRating] = useState(params.get('rating') || '');
+  const [onlyOpen24h, setOnlyOpen24h] = useState(params.get('time') === '24h');
   const [onlyTourism, setOnlyTourism] = useState(params.get('tourism') === '1');
   const [sortBy, setSortBy] = useState<'rating' | 'reviews' | 'chairs'>('rating');
   const [page, setPage] = useState(1);
@@ -27,6 +29,8 @@ export const ClinicsPage: React.FC = () => {
       .filter((b) => {
         if (city && b.city !== city) return false;
         if (specialty && !b.specialties.includes(specialty)) return false;
+        if (priceBand && b.priceBand !== priceBand) return false;
+        if (minRating && b.rating < Number(minRating)) return false;
         if (onlyOpen24h && !b.open24h) return false;
         if (onlyTourism && !b.dentalTourismReady) return false;
         if (q && !`${b.name} ${b.district} ${b.city} ${b.address}`.toLowerCase().includes(q)) return false;
@@ -37,7 +41,7 @@ export const ClinicsPage: React.FC = () => {
         if (sortBy === 'chairs') return b.chairCount - a.chairCount;
         return b.rating - a.rating;
       });
-  }, [city, dataset.branches, onlyOpen24h, onlyTourism, query, sortBy, specialty]);
+  }, [city, dataset.branches, minRating, onlyOpen24h, onlyTourism, priceBand, query, sortBy, specialty]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -90,13 +94,35 @@ export const ClinicsPage: React.FC = () => {
           ))}
         </select>
         <select
+          value={priceBand}
+          onChange={(e) => { setPriceBand(e.target.value); setPage(1); }}
+          aria-label="Khoảng giá"
+          className="h-9 px-2.5 text-sm bg-[#F7FAFA] border border-[#D6E2E4] rounded-md focus:outline-none focus:border-[#0B4F54]"
+        >
+          <option value="">{locale === 'vi' ? 'Mọi khoảng giá' : 'All price bands'}</option>
+          <option value="$">$ · {locale === 'vi' ? 'Tiết kiệm' : 'Standard'}</option>
+          <option value="$$">$$ · {locale === 'vi' ? 'Trung cấp' : 'Mid-range'}</option>
+          <option value="$$$">$$$ · {locale === 'vi' ? 'Cao cấp' : 'Premium'}</option>
+        </select>
+        <select
+          value={minRating}
+          onChange={(e) => { setMinRating(e.target.value); setPage(1); }}
+          aria-label="Đánh giá tối thiểu"
+          className="h-9 px-2.5 text-sm bg-[#F7FAFA] border border-[#D6E2E4] rounded-md focus:outline-none focus:border-[#0B4F54]"
+        >
+          <option value="">{locale === 'vi' ? 'Mọi đánh giá' : 'Any rating'}</option>
+          <option value="4.5">4.5+</option>
+          <option value="4.7">4.7+</option>
+          <option value="4.9">4.9+</option>
+        </select>
+        <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
           className="h-9 px-2.5 text-sm bg-[#F7FAFA] border border-[#D6E2E4] rounded-md focus:outline-none focus:border-[#0B4F54]"
         >
-          <option value="rating">Đánh giá cao nhất</option>
-          <option value="reviews">Nhiều lượt đánh giá</option>
-          <option value="chairs">Quy mô ghế máy</option>
+          <option value="rating">{locale === 'vi' ? 'Đánh giá cao nhất' : 'Highest rated'}</option>
+          <option value="reviews">{locale === 'vi' ? 'Nhiều lượt đánh giá' : 'Most reviewed'}</option>
+          <option value="chairs">{locale === 'vi' ? 'Quy mô ghế máy' : 'Largest capacity'}</option>
         </select>
         <div className="flex items-center gap-3 text-xs text-[#3E5163]">
           <label className="inline-flex items-center gap-1.5 cursor-pointer">

@@ -5,6 +5,7 @@ import { Footer } from './components/layout/Footer';
 import { CommandPalette } from './components/layout/CommandPalette';
 import { WorkspaceShell } from './components/layout/WorkspaceShell';
 import { ToastList } from './components/ui/Primitives';
+import { OfflineIndicator } from './components/ui/OfflineIndicator';
 
 // HomePage loads eagerly for fastest first paint; heavy routes & map/chart workspaces are code-split
 import { HomePage } from './pages/public/HomePage';
@@ -51,6 +52,8 @@ const CommunicationsPage = lazy(() => import('./pages/workspace/CommunicationsPa
 const ClinicalCommandPage = lazy(() => import('./pages/workspace/ClinicalCommandPage').then((m) => ({ default: m.ClinicalCommandPage })));
 const CustomerZeroPage = lazy(() => import('./pages/workspace/CustomerZeroPage').then((m) => ({ default: m.CustomerZeroPage })));
 const SystemSetupPage = lazy(() => import('./pages/workspace/SystemSetupPage').then((m) => ({ default: m.SystemSetupPage })));
+const CmsAdminPage = lazy(() => import('./pages/workspace/CmsAdminPage').then((m) => ({ default: m.CmsAdminPage })));
+const OwnerControlCenterPage = lazy(() => import('./pages/workspace/OwnerControlCenterPage').then((m) => ({ default: m.OwnerControlCenterPage })));
 
 const RouteFallback: React.FC = () => (
   <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-10 space-y-4" aria-busy="true" aria-label="Đang tải phân hệ">
@@ -101,7 +104,11 @@ const RouterView: React.FC = () => {
 
   const path = route.length > 1 && route.endsWith('/') ? route.slice(0, -1) : route;
   const cleanPath = path.split('?')[0];
-  const isWorkspace = cleanPath === '/workspace' || cleanPath.startsWith('/workspace/') || cleanPath === '/admin/system/setup';
+  const isWorkspace =
+    cleanPath === '/workspace' ||
+    cleanPath.startsWith('/workspace/') ||
+    cleanPath === '/admin/system/setup' ||
+    cleanPath === '/admin/owner';
 
   const renderWorkspace = () => {
     switch (cleanPath) {
@@ -149,8 +156,12 @@ const RouterView: React.FC = () => {
         return <CommunicationsPage />;
       case '/workspace/customer-zero':
         return <CustomerZeroPage />;
+      case '/workspace/cms':
+        return <CmsAdminPage />;
       case '/admin/system/setup':
         return <SystemSetupPage />;
+      case '/admin/owner':
+        return <OwnerControlCenterPage />;
       default:
         return <ClinicOSPage />;
     }
@@ -206,6 +217,7 @@ const RouterView: React.FC = () => {
         </div>
       )}
       <CommandPalette />
+      <OfflineIndicator />
       <ToastList toasts={toasts} onDismiss={dismissToast} />
     </>
   );

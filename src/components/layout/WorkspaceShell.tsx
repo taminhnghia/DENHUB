@@ -82,46 +82,49 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const groups: NavGroup[] = [
     {
-      title: 'Lâm sàng & Phòng khám',
+      title: 'DENHUB Clinic',
       items: [
         { path: '/workspace/clinic', label: tr('wsClinic'), icon: LayoutDashboard },
-        { path: '/workspace/clinical-command', label: 'Trung tâm lâm sàng', icon: ClipboardCheck },
+        { path: '/workspace/clinical-command', label: locale === 'vi' ? 'Trung tâm lâm sàng' : 'Clinical Command', icon: ClipboardCheck },
         { path: '/workspace/odontogram', label: tr('wsOdontogram'), icon: Stethoscope },
         { path: '/workspace/imaging', label: tr('wsImaging'), icon: ScanLine },
         { path: '/workspace/specialties', label: tr('wsSpecialties'), icon: Layers },
         { path: '/workspace/treatment-plans', label: tr('wsPlans'), icon: ClipboardList },
+        { path: '/workspace/finance', label: tr('wsFinance'), icon: Wallet },
+        { path: '/workspace/chain', label: locale === 'vi' ? 'Chuỗi đa chi nhánh' : 'Multi-Branch Chain', icon: GitBranch },
       ],
     },
     {
-      title: 'Vận hành & Chuỗi cung ứng',
+      title: 'DENHUB Trade',
       items: [
-        { path: '/workspace/finance', label: tr('wsFinance'), icon: Wallet },
+        { path: '/marketplace', label: tr('navMarketplace'), icon: Package },
         { path: '/workspace/inventory', label: tr('wsInventory'), icon: Package },
         { path: '/workspace/equipment', label: tr('wsEquipment'), icon: Wrench },
         { path: '/workspace/lab', label: tr('wsLab'), icon: FlaskConical },
+        { path: '/workspace/insurance', label: tr('wsInsurance'), icon: Shield },
       ],
     },
     {
-      title: 'Tăng trưởng & Đối tác',
+      title: 'DENHUB Life',
       items: [
-        { path: '/workspace/chain', label: 'Chuỗi đa chi nhánh', icon: GitBranch },
-        { path: '/workspace/communications', label: 'Thông báo & Liên lạc', icon: Bell },
         { path: '/workspace/crm', label: tr('wsCrm'), icon: Users },
         { path: '/workspace/hr', label: tr('wsHr'), icon: UserCheck },
-        { path: '/workspace/insurance', label: tr('wsInsurance'), icon: Shield },
-        { path: '/workspace/ai', label: tr('wsAi'), icon: MessageSquare },
-        { path: '/tools', label: 'Smart Tools (DT01–DT20)', icon: Calculator },
+        { path: '/workspace/communications', label: locale === 'vi' ? 'Thông báo & Đẩy' : 'Notifications & Push', icon: Bell },
+        { path: '/workspace/geo', label: 'GEO & Connect Map', icon: MapPin },
+        { path: '/tools', label: locale === 'vi' ? 'Công cụ DT01–DT20' : 'Smart Tools DT01–DT20', icon: Calculator },
       ],
     },
     {
-      title: 'Quản trị hệ thống',
+      title: 'DENHUB Control',
       items: [
+        { path: '/admin/owner', label: locale === 'vi' ? 'Owner Center (TIM)' : 'Owner Center (TIM)', icon: Shield },
+        { path: '/workspace/cms', label: locale === 'vi' ? 'CMS & Ưu đãi' : 'CMS & Offers', icon: ClipboardList },
         { path: '/workspace/bi', label: tr('wsBi'), icon: BarChart3 },
-        { path: '/workspace/customer-zero', label: 'Customer Zero & 12 phân hệ', icon: CheckSquare },
-        { path: '/workspace/geo', label: 'GEO & Connect Map', icon: MapPin },
+        { path: '/workspace/ai', label: tr('wsAi'), icon: MessageSquare },
+        { path: '/workspace/customer-zero', label: 'Customer Zero', icon: CheckSquare },
         { path: '/workspace/master-data', label: tr('wsMasterData'), icon: Database },
         { path: '/workspace/admin', label: tr('wsAdmin'), icon: Lock },
-        { path: '/admin/system/setup', label: 'Thiết lập hệ thống', icon: Wrench },
+        { path: '/admin/system/setup', label: locale === 'vi' ? 'Thiết lập hệ thống' : 'System Setup', icon: Wrench },
       ],
     },
   ];

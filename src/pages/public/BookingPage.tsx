@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
-import { CheckCircle2, AlertTriangle } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Lock } from 'lucide-react';
 import { formatVnd } from '../../i18n/translations';
 import { useDenhub } from '../../services/store';
+import { checkRealPatientIntakeGate } from '../../services/supabaseDataClient';
 import { AUTHORITATIVE_SLOTS, DentalAvailabilityService } from '../../services/geo/availabilityService';
 import { Button, SectionHeading } from '../../components/ui/Primitives';
 
@@ -14,7 +15,27 @@ const bookingSchema = z.object({
 });
 
 export const BookingPage: React.FC = () => {
-  const { dataset, appointments, patients, bookAppointment, registerPatient, navigate, locale, tr } = useDenhub();
+  const { dataset, appointments, patients, bookAppointment, registerPatient, navigate, locale, tr, envMode } = useDenhub();
+  const [intakeGate, setIntakeGate] = useState<{ locked: boolean; reason: string }>({
+    locked: envMode === 'PRODUCTION',
+    reason: locale === 'vi'
+      ? 'Đang khóa tiếp nhận hồ sơ bệnh nhân thật cho đến khi hoàn tất kiểm tra bảo mật, RLS và tuân thủ pháp lý.'
+      : 'Real patient intake is locked pending security audit, RLS verification, and legal compliance sign-off.',
+  });
+
+  useEffect(() => {
+    if (envMode !== 'PRODUCTION') {
+      setIntakeGate({ locked: false, reason: '' });
+      return;
+    }
+    let cancelled = false;
+    checkRealPatientIntakeGate().then((res) => {
+      if (!cancelled) setIntakeGate({ locked: res.locked, reason: res.reason });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [envMode]);
   const params = new URLSearchParams(window.location.search);
 
   const initialBranch = params.get('branchId') || dataset.branches[0].id;
@@ -47,8 +68,14 @@ export const BookingPage: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    if (envMode === 'PRODUCTION' && intakeGate.locked) {
+      setErrorMsg(intakeGate.reason);
+      return;
+    }
     if (!consentChecked) {
-      setErrorMsg('Vui lòng xác nhận đồng thuận điều kiện đặt lịch và chính sách riêng tư.');
+      setErrorMsg(locale === 'vi'
+        ? 'Vui lòng xác nhận đồng thuận điều kiện đặt lịch và chính sách riêng tư.'
+        : 'Please accept the booking terms and privacy policy.');
       return;
     }
 
@@ -127,6 +154,17 @@ export const BookingPage: React.FC = () => {
       />
 
       <form onSubmit={handleSubmit} className="bg-white border border-[#D6E2E4] rounded-md p-6 space-y-6">
+        {envMode === 'PRODUCTION' && intakeGate.locked && (
+          <div className="flex items-start gap-2.5 p-4 rounded-md bg-[#FFFBEB] border border-[#FDE68A] text-sm text-[#92400E]">
+            <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold">
+                {locale === 'vi' ? 'Chế độ Production đang khóa tiếp nhận bệnh nhân thật' : 'Production real patient intake is locked'}
+              </p>
+              <p className="text-xs mt-1">{intakeGate.reason}</p>
+            </div>
+          </div>
+        )}
         {errorMsg && (
           <div className="flex items-start gap-2 p-3.5 rounded-md bg-[#FEF3F2] border border-[#FECDCA] text-sm text-[#B42318]">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -284,7 +322,11 @@ export const BookingPage: React.FC = () => {
           <p className="text-xs text-[#5D6F80]">
             Dự toán khám ban đầu: <span className="font-mono font-semibold text-[#0F2233]">{formatVnd(selectedService.priceMinVnd, locale)}+</span> · Không yêu cầu đặt cọc bắt buộc cho khám tổng quát.
           </p>
-          <Button type="submit">{tr('confirm')} đặt lịch</Button>
+          <Button type="submit" disabled={envMode === 'PRODUCTION' && intakeGate.locked}>
+            {envMode === 'PRODUCTION' && intakeGate.locked
+              ? (locale === 'vi' ? 'Đang khóa ở Production' : 'Locked in Production')
+              : `${tr('confirm')} đặt lịch`}
+          </Button>
         </div>
       </form>
     </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { LOCALES } from '../../i18n/translations';
 import { useDenhub } from '../../services/store';
+import { PWAInstallButton } from '../ui/PWAInstallButton';
 
 export const Footer: React.FC = () => {
   const { navigate, locale, setLocale, tr } = useDenhub();
@@ -34,6 +35,9 @@ export const Footer: React.FC = () => {
                   {l.short}
                 </button>
               ))}
+            </div>
+            <div className="mt-4">
+              <PWAInstallButton />
             </div>
           </div>
 

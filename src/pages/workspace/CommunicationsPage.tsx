@@ -2,6 +2,12 @@ import React, { useState } from 'react';
 import { Bell, Check, Send, ShieldCheck } from 'lucide-react';
 import { useDenhub } from '../../services/store';
 import { sanitizeNotificationText } from '../../services/adapters';
+import {
+  getPushPermissionState,
+  requestBrowserPushPermission,
+  showSafeLocalNotification,
+  type PushPermissionState,
+} from '../../services/pushNotifications';
 import type { NotificationItem } from '../../types/denhub';
 import { Button, SectionHeading, StatCell } from '../../components/ui/Primitives';
 
@@ -12,13 +18,25 @@ const CHANNEL_LABEL: Record<NotificationItem['channel'], string> = {
 };
 
 export const CommunicationsPage: React.FC = () => {
-  const { notifications, markNotificationRead, sendNotification } = useDenhub();
+  const { notifications, markNotificationRead, sendNotification, pushToast } = useDenhub();
+  const [pushState, setPushState] = useState<PushPermissionState>(() => getPushPermissionState());
   const [channelFilter, setChannelFilter] = useState('');
   const [channel, setChannel] = useState<NotificationItem['channel']>('email_sim');
   const [category, setCategory] = useState<NotificationItem['category']>('appointment');
   const [recipient, setRecipient] = useState('patient-demo@denhub.local');
   const [title, setTitle] = useState('Nhắc lịch tái khám nha khoa');
   const [body, setBody] = useState('Kính mời quý khách đến đúng giờ. Chẩn đoán: K02.1 sâu răng. Dị ứng: Penicillin.');
+
+  const handleEnablePush = async () => {
+    const state = await requestBrowserPushPermission();
+    setPushState(state);
+    if (state === 'granted') {
+      showSafeLocalNotification('DENHUB', 'Đã bật thông báo đẩy (ẩn dữ liệu lâm sàng).');
+      pushToast('Đã cấp quyền thông báo đẩy trên trình duyệt.', 'ok');
+    } else if (state === 'denied') {
+      pushToast('Trình duyệt đã chặn thông báo đẩy.', 'warn');
+    }
+  };
 
   const filtered = notifications.filter((n) => !channelFilter || n.channel === channelFilter);
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -45,9 +63,14 @@ export const CommunicationsPage: React.FC = () => {
         subtitle="Quản lý thông báo trong ứng dụng, email và SMS mô phỏng. Tự động ẩn dữ liệu lâm sàng nhạy cảm khỏi kênh ngoài."
       />
 
-      <div className="bg-[#EFF7F6] border border-[#D6E2E4] rounded-md px-4 py-2.5 text-xs text-[#3E5163] flex items-center gap-2">
-        <ShieldCheck className="w-4 h-4 text-[#0B4F54] shrink-0" />
-        <span>Bộ lọc riêng tư (sanitizeNotificationText) tự động ẩn mã ICD-10, chẩn đoán, dị ứng và đơn thuốc trước khi gửi qua Email/SMS.</span>
+      <div className="bg-[#EFF7F6] border border-[#D6E2E4] rounded-md px-4 py-2.5 text-xs text-[#3E5163] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-[#0B4F54] shrink-0" />
+          <span>Bộ lọc riêng tư (sanitizeNotificationText) tự động ẩn mã ICD-10, chẩn đoán, dị ứng và đơn thuốc trước khi gửi qua Email/SMS/Push.</span>
+        </div>
+        <Button size="sm" variant="secondary" onClick={handleEnablePush} disabled={pushState === 'granted' || pushState === 'unsupported'}>
+          {pushState === 'granted' ? 'Push đã bật' : pushState === 'unsupported' ? 'Trình duyệt không hỗ trợ' : 'Bật thông báo đẩy'}
+        </Button>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

@@ -11,6 +11,12 @@ import {
   signOutFromSupabase,
   requestPasswordReset,
   submitOnboardingApplication,
+  refreshSupabaseSession,
+  listSupabaseMfaFactors,
+  enrollSupabaseMfaTotp,
+  verifySupabaseMfaTotp,
+  unenrollSupabaseMfaFactor,
+  type MfaFactor,
 } from '../../services/supabaseAuth';
 import { Button, SectionHeading } from '../../components/ui/Primitives';
 import type { RoleId } from '../../types/denhub';
@@ -47,6 +53,9 @@ export const OnboardingPage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [sessionEmail, setSessionEmail] = useState<string | null>(() => getInMemoryAuthSession().user?.email || null);
+  const [mfaFactors, setMfaFactors] = useState<MfaFactor[]>([]);
+  const [mfaEnrollData, setMfaEnrollData] = useState<{ factorId: string; qrCode?: string; secret?: string } | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
   const [submittedState, setSubmittedState] = useState<null | { email: string; role: string; requiresVerification: boolean; live: boolean }>(null);
   const supabaseReady = isSupabaseAuthConfigured();
 
@@ -141,7 +150,64 @@ export const OnboardingPage: React.FC = () => {
   const handleSignOut = async () => {
     await signOutFromSupabase();
     setSessionEmail(null);
+    setMfaFactors([]);
+    setMfaEnrollData(null);
+    setMfaCode('');
     pushToast('Đã đăng xuất và xóa phiên trong bộ nhớ.', 'info');
+  };
+
+  const handleRefreshSession = async () => {
+    const res = await refreshSupabaseSession();
+    if (!res.ok) {
+      pushToast(res.error || 'Không thể làm mới phiên.', 'warn');
+      return;
+    }
+    pushToast('Đã làm mới phiên xác thực trong bộ nhớ.', 'ok');
+  };
+
+  const handleLoadMfa = async () => {
+    const res = await listSupabaseMfaFactors();
+    if (!res.ok) {
+      setErrorMsg(res.error || 'Không thể kiểm tra MFA.');
+      return;
+    }
+    setMfaFactors(res.factors);
+  };
+
+  const handleEnrollMfa = async () => {
+    setErrorMsg('');
+    const res = await enrollSupabaseMfaTotp('DENHUB Authenticator');
+    if (!res.ok || !res.factorId) {
+      setErrorMsg(res.error || 'Không thể khởi tạo TOTP MFA.');
+      return;
+    }
+    setMfaEnrollData({ factorId: res.factorId, qrCode: res.qrCode, secret: res.secret });
+    pushToast('Đã tạo khóa TOTP. Nhập mã 6 số để hoàn tất kích hoạt MFA.', 'info');
+  };
+
+  const handleVerifyMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaEnrollData) return;
+    setErrorMsg('');
+    const res = await verifySupabaseMfaTotp(mfaEnrollData.factorId, mfaCode);
+    if (!res.ok) {
+      setErrorMsg(res.error || 'Xác minh mã TOTP thất bại.');
+      return;
+    }
+    setMfaEnrollData(null);
+    setMfaCode('');
+    pushToast('Đã kích hoạt xác thực hai lớp MFA (TOTP).', 'ok');
+    await handleLoadMfa();
+  };
+
+  const handleUnenrollMfa = async (factorId: string) => {
+    const res = await unenrollSupabaseMfaFactor(factorId);
+    if (!res.ok) {
+      setErrorMsg(res.error || 'Không thể gỡ yếu tố MFA.');
+      return;
+    }
+    pushToast('Đã gỡ yếu tố MFA.', 'info');
+    await handleLoadMfa();
   };
 
   const handleReset = async (e: React.FormEvent) => {
@@ -177,9 +243,55 @@ export const OnboardingPage: React.FC = () => {
       />
 
       {sessionEmail && (
-        <div className="bg-[#E9F7F1] border border-[#B7E4CF] rounded-md p-3.5 text-xs text-[#117A54] flex items-center justify-between gap-3">
-          <span>Đã xác thực phiên Supabase (lưu trong bộ nhớ): <strong>{sessionEmail}</strong></span>
-          <Button size="sm" variant="secondary" onClick={handleSignOut}>Đăng xuất</Button>
+        <div className="bg-[#E9F7F1] border border-[#B7E4CF] rounded-md p-4 text-xs text-[#117A54] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>One ID (Supabase Auth · bộ nhớ JS): <strong>{sessionEmail}</strong></span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="secondary" onClick={handleRefreshSession}>Làm mới phiên</Button>
+              <Button size="sm" variant="secondary" onClick={handleLoadMfa}>Kiểm tra MFA</Button>
+              <Button size="sm" variant="secondary" onClick={handleEnrollMfa}>Bật MFA (TOTP)</Button>
+              <Button size="sm" variant="secondary" onClick={handleSignOut}>Đăng xuất</Button>
+            </div>
+          </div>
+
+          {mfaFactors.length > 0 && (
+            <div className="pt-2 border-t border-[#B7E4CF] space-y-1.5 text-[#0F2233]">
+              <p className="font-semibold">Yếu tố MFA đang liên kết ({mfaFactors.length}):</p>
+              {mfaFactors.map((f) => (
+                <div key={f.id} className="flex items-center justify-between gap-2">
+                  <span>{f.friendlyName} · {f.status}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleUnenrollMfa(f.id)}
+                    className="text-[11px] font-medium text-[#B42318] hover:underline cursor-pointer"
+                  >
+                    Gỡ
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {mfaEnrollData && (
+            <form onSubmit={handleVerifyMfa} className="pt-3 border-t border-[#B7E4CF] space-y-2 text-[#0F2233]">
+              <p className="font-semibold">Xác minh khóa TOTP trong ứng dụng Authenticator:</p>
+              {mfaEnrollData.secret && (
+                <p className="font-mono text-[11px] bg-white border border-[#D6E2E4] rounded px-2.5 py-1.5 break-all">
+                  {mfaEnrollData.secret}
+                </p>
+              )}
+              <div className="flex items-center gap-2">
+                <input
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  placeholder="Mã 6 chữ số"
+                  maxLength={6}
+                  className="h-8 px-2.5 bg-white border border-[#D6E2E4] rounded font-mono text-xs w-36"
+                />
+                <Button type="submit" size="sm">Xác minh MFA</Button>
+              </div>
+            </form>
+          )}
         </div>
       )}
 

@@ -30,6 +30,17 @@ import {
   submitOnboardingApplication,
   requestPrivateMedicalSignedUrl,
 } from '../src/services/supabaseAuth';
+import {
+  TIM_MASTER_OWNER_SPEC,
+  TIM_ROLE_HIERARCHY,
+  mapDenhubRoleToTimTier,
+  canClaimSuperOwner,
+  canModifyTargetRole,
+} from '../src/services/timOwner';
+import {
+  computePayosHmacSignature,
+  verifyPayosSignatureTimingSafe,
+} from '../api/webhooks/payos';
 
 let passed = 0;
 let failed = 0;
@@ -398,6 +409,149 @@ test('DENHUB_PRODUCTION_SETUP.sql invariants: single transaction, strict RLS, sy
   assert.equal(/FOR (UPDATE|DELETE)[\s\S]{0,40}ON public\.loyalty_transactions/i.test(sql), false);
   assert.equal(/CREATE POLICY[^\n]*ON public\.loyalty_transactions FOR (UPDATE|DELETE|ALL)/i.test(sql), false);
   assert.ok(/author_user_id\s*=\s*auth\.uid\(\)/.test(sql), 'Missing review author check');
+});
+
+// 11. V7.0 & TIM Master Owner Standard V1.0 Tests
+test('TIM hierarchy: exact 8-tier ordering from SUPER_OWNER (1) to GUEST (8) and domain role mapping', () => {
+  const expectedTiers = ['SUPER_OWNER', 'SUPER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF', 'MEMBER', 'USER', 'GUEST'];
+  assert.deepEqual(TIM_ROLE_HIERARCHY.map((t) => t.tier), expectedTiers);
+  assert.deepEqual(TIM_ROLE_HIERARCHY.map((t) => t.rank), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(mapDenhubRoleToTimTier('super_owner'), 'SUPER_OWNER');
+  assert.equal(mapDenhubRoleToTimTier('super_admin'), 'SUPER_ADMIN');
+  assert.equal(mapDenhubRoleToTimTier('clinic_owner'), 'ADMIN');
+  assert.equal(mapDenhubRoleToTimTier('branch_manager'), 'MANAGER');
+  assert.equal(mapDenhubRoleToTimTier('dentist'), 'STAFF');
+  assert.equal(mapDenhubRoleToTimTier('supplier'), 'MEMBER');
+  assert.equal(mapDenhubRoleToTimTier('patient'), 'USER');
+  assert.equal(mapDenhubRoleToTimTier('guest'), 'GUEST');
+});
+
+test('TIM Owner claim & registration guards: require verified matching email, UUID, and block self-registration', () => {
+  assert.equal(validateRegistrationRole('super_owner').allowed, false);
+
+  assert.equal(
+    canClaimSuperOwner({
+      userId: null,
+      email: TIM_MASTER_OWNER_SPEC.ownerEmail,
+      emailConfirmedAt: '2026-12-26T00:00:00Z',
+    }).allowed,
+    false,
+  );
+  assert.equal(
+    canClaimSuperOwner({
+      userId: 'uid-1',
+      email: 'attacker@example.com',
+      emailConfirmedAt: '2026-12-26T00:00:00Z',
+    }).allowed,
+    false,
+  );
+  assert.equal(
+    canClaimSuperOwner({
+      userId: 'uid-1',
+      email: TIM_MASTER_OWNER_SPEC.ownerEmail,
+      emailConfirmedAt: null,
+    }).allowed,
+    false,
+  );
+  assert.equal(
+    canClaimSuperOwner({
+      userId: 'uid-2',
+      email: TIM_MASTER_OWNER_SPEC.ownerEmail,
+      emailConfirmedAt: '2026-12-26T00:00:00Z',
+      alreadyBoundUserId: 'uid-1',
+    }).allowed,
+    false,
+  );
+  assert.equal(
+    canClaimSuperOwner({
+      userId: 'uid-1',
+      email: TIM_MASTER_OWNER_SPEC.ownerEmail.toUpperCase(),
+      emailConfirmedAt: '2026-12-26T00:00:00Z',
+    }).allowed,
+    true,
+  );
+});
+
+test('TIM Owner role protection: blocks subordinate edits/deletes, non-owner elevation, and missing MFA', () => {
+  assert.equal(
+    canModifyTargetRole({
+      actorTier: 'SUPER_ADMIN',
+      actorMfaVerified: true,
+      targetCurrentTier: 'SUPER_OWNER',
+      targetNewTier: 'ADMIN',
+      action: 'update_role',
+    }).allowed,
+    false,
+  );
+  assert.equal(
+    canModifyTargetRole({
+      actorTier: 'SUPER_ADMIN',
+      actorMfaVerified: true,
+      targetCurrentTier: 'SUPER_OWNER',
+      targetNewTier: 'SUPER_OWNER',
+      action: 'delete',
+    }).allowed,
+    false,
+  );
+  assert.equal(
+    canModifyTargetRole({
+      actorTier: 'ADMIN',
+      actorMfaVerified: true,
+      targetCurrentTier: 'ADMIN',
+      targetNewTier: 'SUPER_OWNER',
+      action: 'update_role',
+    }).allowed,
+    false,
+  );
+  assert.equal(
+    canModifyTargetRole({
+      actorTier: 'SUPER_OWNER',
+      actorMfaVerified: false,
+      targetCurrentTier: 'STAFF',
+      targetNewTier: 'ADMIN',
+      action: 'update_role',
+    }).allowed,
+    false,
+  );
+  assert.equal(
+    canModifyTargetRole({
+      actorTier: 'SUPER_OWNER',
+      actorMfaVerified: true,
+      targetCurrentTier: 'STAFF',
+      targetNewTier: 'ADMIN',
+      action: 'update_role',
+    }).allowed,
+    true,
+  );
+});
+
+test('PayOS serverless HMAC: computes deterministic SHA-256 signature and rejects tampered/malformed input', () => {
+  const sampleData = { orderCode: 202601, amount: 750000, reference: 'REF-001' };
+  const secret = 'test-checksum-key-only';
+  const sig = computePayosHmacSignature(sampleData, secret);
+  assert.match(sig, /^[0-9a-f]{64}$/);
+  assert.equal(verifyPayosSignatureTimingSafe(sampleData, sig, secret), true);
+  assert.equal(verifyPayosSignatureTimingSafe({ ...sampleData, amount: 1 }, sig, secret), false);
+  assert.equal(verifyPayosSignatureTimingSafe(sampleData, 'not-a-hex-sig', secret), false);
+});
+
+test('Migrations 007 & 008 invariants: additive RLS, locked patient intake, verified owner claim, no client mutation policy', () => {
+  const sql007 = fs.readFileSync('supabase/migrations/007_denhub_v7_cms_promotions_one_id.sql', 'utf8');
+  for (const tbl of ['cms_contents', 'promotions', 'push_subscriptions', 'external_identity_links', 'patient_intake_gate']) {
+    assert.ok(sql007.includes(`ALTER TABLE public.${tbl} ENABLE ROW LEVEL SECURITY;`), `007 missing RLS on ${tbl}`);
+  }
+  assert.ok(/allow_real_patient_intake BOOLEAN NOT NULL DEFAULT FALSE/.test(sql007), 'patient_intake_gate must default FALSE');
+
+  const sql008 = fs.readFileSync('supabase/migrations/008_tim_master_owner_v1.sql', 'utf8');
+  assert.ok(sql008.includes("'taminhnghia.com@gmail.com'"), '008 missing Master Owner email');
+  assert.ok(sql008.includes("'SUPER_OWNER'"), '008 missing SUPER_OWNER');
+  assert.ok(sql008.includes('email_confirmed_at'), '008 must verify email_confirmed_at');
+  assert.ok(sql008.includes('trg_protect_super_owner'), '008 missing trg_protect_super_owner');
+  assert.ok(sql008.includes('trg_protect_super_owner_user'), '008 missing trg_protect_super_owner_user');
+  for (const tbl of ['tim_role_hierarchy', 'system_owners', 'owner_audit_logs', 'owner_recovery_requests']) {
+    assert.ok(sql008.includes(`ALTER TABLE public.${tbl} ENABLE ROW LEVEL SECURITY;`), `008 missing RLS on ${tbl}`);
+  }
+  assert.equal(/CREATE POLICY[^\n]*ON public\.(system_owners|owner_audit_logs) FOR (INSERT|UPDATE|DELETE|ALL)/i.test(sql008), false);
 });
 
 Promise.all(pendingTests).then(() => {

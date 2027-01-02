@@ -16,6 +16,14 @@ export function validateRegistrationRole(role: string): {
   requiresVerification: boolean;
   reason?: string;
 } {
+  const normalized = role.trim().toLowerCase();
+  if (normalized === 'super_owner' || normalized === 'super_admin' || normalized === 'platform_admin' || normalized === 'admin') {
+    return {
+      allowed: false,
+      requiresVerification: true,
+      reason: 'Không cho phép tự đăng ký SUPER_OWNER hoặc bất kỳ quyền quản trị nào.',
+    };
+  }
   if (!ALLOWED_PUBLIC_REGISTRATION_ROLES.includes(role as RoleId)) {
     return {
       allowed: false,

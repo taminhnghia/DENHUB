@@ -1,38 +1,33 @@
-# DENHUB 360 — Unified Dental Ecosystem Platform (V6.0.0-RC1)
+# DENHUB V7.0 — Unified Production Dental Ecosystem
 
-**Kết nối nha khoa. Nâng tầm nụ cười.**  
-*Connecting Dentistry. Elevating Smiles.*
+Hệ sinh thái nha khoa thống nhất **DENHUB** (tổ chức thành 4 hub: **DENHUB Life**, **DENHUB Clinic**, **DENHUB Trade**, **DENHUB Control**), tích hợp **One ID**, **PWA**, bảo mật **Supabase Auth / TOTP MFA / RLS**, và chuẩn **TIM Master Owner Standard V1.0**.
 
-Repository: `https://github.com/taminhnghia/DENHUB.git`  
-Target Production URL: `https://denhub-iota.vercel.app/`
+- Repository mục tiêu: `https://github.com/taminhnghia/DENHUB`
+- Production URL mục tiêu: `https://denhub-iota.vercel.app/`
+- Supabase Project hiện hữu: `https://hedpqmuqjtsowjvnagth.supabase.co` (**không** tạo project mới, **không** chạy lại SQL khởi tạo 68 bảng)
 
-DENHUB is a unified, multi-tenant, multi-branch dental ecosystem platform running **12 integrated pillars** inside one React + TypeScript application sharing a single Identity, Master Data, RBAC, Notification, and Workflow engine.
+## Các điểm nổi bật V7.0 & TIM Owner V1.0
 
-## Development Strategy
-`CODE FIRST – SERVICES LAST – ONE-TIME SETUP – GO LIVE`
+- **4 Hub thống nhất** (`src/config/ecosystemHubs.ts`) giữ nguyên toàn bộ 12 trụ cột nghiệp vụ hiện hữu.
+- **PWA** hoàn chỉnh (`vite-plugin-pwa`, biểu tượng PNG 192/512/maskable/apple-touch-icon, nút cài đặt ứng dụng, cảnh báo offline không fallback sang Demo).
+- **Bảo mật phiên & Fail-Closed**: token chỉ lưu trong bộ nhớ, hỗ trợ TOTP MFA và làm mới phiên; mất kết nối Supabase ở chế độ `PRODUCTION` tuyệt đối không chuyển sang Demo.
+- **TIM Master Owner Standard V1.0**: Trung tâm quản trị tại `/admin/owner`, chuẩn 8 cấp quyền (`SUPER_OWNER` → `GUEST`), liên kết bắt buộc xác minh email + UUID cho `taminhnghia.com@gmail.com`.
+- **Khóa an toàn mặc định**: PayOS webhook (`/api/webhooks/payos.ts`) khóa HTTP `503` đến khi cấu hình & xác minh HMAC; cổng tiếp nhận bệnh nhân thật (`patient_intake_gate`) khóa `FALSE` đến khi hoàn tất kiểm tra bảo mật & pháp lý.
 
-## Release Candidate Highlights (V6.0.0-RC1)
-- **Route-level Code Splitting**: Heavy consumer & workspace modules (Smart Map, Odontogram, Clinical Command, Finance, Lab, Admin, BI) load via `React.lazy` + `<Suspense>` skeleton fallbacks.
-- **Unified Workspace Controls**: Role-escalation guard in `switchActiveRole`, pinned favorite routes, recent activities menu, and safe session lock/logout screen inside `WorkspaceShell`.
-- **Append-Only Loyalty Ledger (`/membership`)**: Points balance computed strictly from `LoyaltyTransaction` history with preventive earning and voucher redemption (no arbitrary balance edits).
-- **PayOS Adapter Contract (`src/services/payments/payosAdapter.ts`)**: Request validation, canonical query builder, fail-closed HMAC-required reconciliation, duplicate webhook protection, and cancellation handling.
-- **SQL Migration `005_denhub_v6_supply_loyalty.sql`**: Adds `supplier_rfqs`, `purchase_orders`, `loyalty_transactions`, and `payment_webhook_events` with RLS and constraints.
-- **Separated Env Templates**: `.env.example`, `.env.demo.example`, `.env.production.example` (placeholders only, zero secrets).
+## Phát triển & Kiểm thử cục bộ
 
-## Quick Start & Commands
 ```bash
 npm install
-npm run dev      # Local dev server (port 3000)
-npm test         # Automated unit & security boundary suite (21 PASS, 0 FAIL)
-npm run lint     # TypeScript type check (tsc --noEmit)
-npm run build    # Production Vite build (dist/)
+npm test
+npm run lint
+npm run build
 ```
 
-## Release Documentation
-- `ARCHITECTURE.md` · `FEATURE_MATRIX.md` · `DEMO_ACCOUNTS.md` · `DATABASE_SCHEMA.md`
-- `ENVIRONMENT_MATRIX.md` · `SERVICE_SETUP_GUIDE.md` · `DEPLOYMENT_GUIDE.md` · `SETUP_STATUS.md`
-- `SECURITY_REPORT.md` · `CUSTOMER_ZERO_REPORT.md` · `TEST_REPORT.md` · `GO_LIVE_CHECKLIST.md`
-- `PRODUCTION_BLOCKERS.md` · `RELEASE_NOTES.md` · `CHANGELOG.md`
+## Triển khai & Tài liệu liên quan
 
-## Honest Demo vs Production Notice
-This **DENHUB V1.0.0-RC (SMP 07–08)** build runs in **DEMO** mode with synthetic data only. Live Supabase Auth/Postgres/RLS, PayOS HMAC webhooks, SMTP/Resend, SMS/Zalo ZNS, DICOM/STL viewers, statutory e-Invoice, live Routing API, Playwright browser E2E, and live Vercel deployment are **not** connected or executed inside this sandbox.
+- `.env.vercel.import.example` — Mẫu biến môi trường duy nhất để nhập lên Vercel.
+- `TIM_OWNER_STANDARD.md` — Quy chuẩn Master Owner V1.0.
+- `OWNER_SETUP_GUIDE.md` — Hướng dẫn chạy migration `007`/`008` và liên kết `SUPER_OWNER`.
+- `OWNER_ACCESS_MATRIX.md` — Bảng ánh xạ 8 cấp quyền TIM.
+- `ONE_ID_INTEGRATION.md` — Thiết kế 4 hub và liên kết One ID.
+- `SECURITY_REPORT.md`, `SETUP_STATUS.md`, `GO_LIVE_CHECKLIST.md`, `FEATURE_MATRIX.md`, `CHANGELOG.md`.
