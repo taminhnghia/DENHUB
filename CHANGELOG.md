@@ -1,32 +1,29 @@
 # CHANGELOG — DENHUB
 
+## V7.1 — Production Finalization & Map Recovery (`package.json` `7.1.0`)
+
+### Sửa lỗi & Khôi phục P0
+- **Khôi phục động cơ bản đồ (`MapErrorBoundary`, `MapLibreCanvas`, `LeafletFallbackCanvas`):**
+  - Thêm `src/components/map/MapErrorBoundary.tsx` để bắt lỗi React/WebGL/chunk và cho phép thử lại hoặc chuyển sang Leaflet.
+  - Sửa stale closures bằng latest-callback refs trong cả hai engine.
+  - Gắn `ResizeObserver` + `rAF` gọi `map.resize()` / `map.invalidateSize()` khắc phục triệt để lỗi bản đồ trắng/cắt trên mobile và chế độ toàn màn hình.
+  - Phân biệt lỗi tải tile rời rạc với lỗi khởi tạo nghiêm trọng trong MapLibre, bổ sung watchdog 6 giây.
+  - Bổ sung lắng nghe `zoomend` trong `LeafletFallbackCanvas` để phân cụm lại động; tạo tooltip an toàn bằng `textContent`.
+- **Loại bỏ ngày cứng `'2026-12-26'`:** thêm `VIETNAM_TIMEZONE = 'Asia/Ho_Chi_Minh'`, `getTodayVietnamDate()`, `isValidIsoDate()` trong `availabilityService.ts`, áp dụng cho `SmartMapPage`, `Clinic360Drawer`, `BookingPage` và tóm tắt cục bộ `AiAssistantPage`.
+
+### Thêm mới & Nâng cấp
+- **Real Geo Loader fail-closed (`src/services/geo/supabaseGeoLoader.ts`):** ở `PRODUCTION`, chỉ truy vấn `geo_directory_entries` rồi `branches`, không bao giờ tự rơi về dữ liệu Demo; bổ sung `'geo_directory_entries'` vào `ALLOWED_TABLES`.
+- **UX Bản đồ kiểu Nestra & Song ngữ VI/EN sạch:** bổ sung `GEO_EXTENDED_UI` trong `src/i18n/geoTranslations.ts`, mobile bottom sheet thu gọn nằm trên thanh nav `56px` (`bottom-14`), nút chia sẻ phòng khám, bộ chọn ngày và nhãn nguồn/xác minh trung thực trong `Clinic360Drawer`.
+- **PWA V7.1 Cache Recovery:** cấu hình `cacheId: 'denhub-v7.1'`, `cleanupOutdatedCaches`, `skipWaiting`, `clientsClaim`, `NetworkOnly` cho `/api/*` và `*.supabase.co`, `NetworkFirst` cho navigation, cache TTL ngắn chỉ cho OpenFreeMap/OSM tiles (`vite.config.ts`); thêm `src/components/ui/PWAUpdatePrompt.tsx` và cơ chế tự phục hồi `ChunkLoadError` / `vite:preloadError` tối đa 1 lần/phiên (`src/main.tsx`).
+- **SQL cộng thêm duy nhất (`supabase/DENHUB_V7_1_FINAL_SETUP.sql`):** hợp nhất `007`, `008` và bảng `public.geo_directory_entries` (single `BEGIN;...COMMIT;`, zero `DROP TABLE`, zero dữ liệu giả, bật RLS đầy đủ).
+
+---
+
 ## V7.0 + TIM Master Owner Standard V1.0
 
 ### Thêm mới
 - **4 Hub thống nhất & One ID**: `src/config/ecosystemHubs.ts`, tổ chức lại `WorkspaceLauncher` và `WorkspaceShell` theo `DENHUB Life`, `DENHUB Clinic`, `DENHUB Trade`, `DENHUB Control`.
 - **PWA**: cài `vite-plugin-pwa`, tạo icon PNG thật (`pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`, `apple-touch-icon.png`), thêm `usePWAInstall`, `PWAInstallButton`, `OfflineIndicator`.
-- **TIM Master Owner Standard V1.0**:
-  - Migration bổ sung `supabase/migrations/008_tim_master_owner_v1.sql` (chuẩn 8 cấp quyền, `system_owners` ở trạng thái `pending_verification`, `owner_audit_logs`, `owner_recovery_requests`, RPC `claim_tim_super_owner()`, trigger chống xóa/hạ quyền).
-  - Dịch vụ `src/services/timOwner.ts` và trang `/admin/owner` (`OwnerControlCenterPage.tsx`).
-- **Tính năng Production V7.0**:
-  - Migration bổ sung `supabase/migrations/007_denhub_v7_cms_promotions_one_id.sql` (`cms_contents`, `promotions`, `push_subscriptions`, `external_identity_links`, `patient_intake_gate`).
-  - `src/services/supabaseDataClient.ts` (fail-closed, không tự fallback Demo).
-  - `src/services/pushNotifications.ts` & nút bật thông báo trình duyệt lọc PII tại `CommunicationsPage.tsx`.
-  - `src/pages/workspace/CmsAdminPage.tsx` (`/workspace/cms`).
-  - `api/webhooks/payos.ts` (Vercel serverless function, HMAC-SHA256 timing-safe, khóa mặc định HTTP `503`).
-- **Tài liệu mới**: `TIM_OWNER_STANDARD.md`, `OWNER_SETUP_GUIDE.md`, `OWNER_ACCESS_MATRIX.md`, `ONE_ID_INTEGRATION.md`, `AGENTS.md`, `PROJECT_STATE.md`, `AI_HANDOVER.md`, `TASK_QUEUE.md`, `.env.vercel.import.example`.
-- **System Health Center & API**: `api/health.ts` (5 trạng thái xác minh thực tế, không lộ secret) tích hợp trực tiếp trong `SystemSetupPage.tsx`.
-- **Trợ lý AI tùy chọn**: `api/ai/assistant.ts` (server-side `@google/genai` Interactions API, `gemini-helium`, `store: false`, chặn chẩn đoán/kê đơn & lọc PII, trả `NOT_CONFIGURED` an toàn khi chưa có key).
-- **Chế độ Sáng / Tối**: `src/hooks/useTheme.ts`, `@custom-variant dark` trong `src/index.css`, nút bật/tắt trên `TopNav.tsx` và `WorkspaceShell.tsx`.
-
-### Nâng cấp
-- `src/services/supabaseAuth.ts`: bổ sung refresh session và đầy đủ hàm TOTP MFA (`list`, `enroll`, `verify`, `unenroll`), giữ token strictly in-memory.
-- `src/services/productionContracts.ts`: chặn thêm `super_owner` khỏi tự đăng ký.
-- `src/pages/public/OnboardingPage.tsx`: bổ sung giao diện TOTP MFA & làm mới phiên.
-- `src/pages/public/BookingPage.tsx`: kiểm tra `patient_intake_gate`, hiển thị banner khóa và vô hiệu hóa gửi đơn ở Production khi còn khóa.
-- `src/pages/workspace/EnterpriseModulesPage.tsx`: nâng cấp `AiAssistantPage` gọi tùy chọn `/api/ai/assistant` với fallback cục bộ rõ ràng.
-- `src/i18n/translations.ts`: bổ sung `LOCALE_ROADMAP` ghi nhận lộ trình mở rộng `th` (Thai) bên cạnh VI/EN/ZH/JA/KO/ES.
-- `src/pages/public/HomePage.tsx` & `ClinicsPage.tsx`: lọc theo mức giá, đánh giá, mở 24h và tối ưu hiển thị song ngữ VI/EN.
-- `vercel.json`: bổ sung HSTS, `Permissions-Policy`, tách route `/api/*` khỏi SPA rewrite.
-- `GO_LIVE_CHECKLIST.md`: bổ sung quy trình Rollback an toàn.
+- **TIM Master Owner Standard V1.0**: migration `008_tim_master_owner_v1.sql`, `src/services/timOwner.ts`, `/admin/owner` (`OwnerControlCenterPage.tsx`).
+- **Tính năng Production V7.0**: migration `007_denhub_v7_cms_promotions_one_id.sql`, `supabaseDataClient.ts`, `pushNotifications.ts`, `CmsAdminPage.tsx`, `api/webhooks/payos.ts` (khóa HTTP `503`), `api/health.ts` (5 trạng thái), `api/ai/assistant.ts` (Gemini tùy chọn, `store: false`), `useTheme.ts` (Light/Dark).
 - Bảo toàn nguyên vẹn `supabase/DENHUB_PRODUCTION_SETUP.sql` (68 bảng baseline).

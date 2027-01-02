@@ -1,9 +1,9 @@
 import React from 'react';
-import { X, Heart, Navigation, Phone, Clock, Scale, Calendar, MapPin, ShieldCheck } from 'lucide-react';
+import { X, Heart, Navigation, Phone, Clock, Scale, Calendar, MapPin, ShieldCheck, Share2 } from 'lucide-react';
 import { formatVnd, specialtyLabel } from '../../i18n/translations';
-import { GEO_UI, LAYER_LABELS } from '../../i18n/geoTranslations';
+import { GEO_EXTENDED_UI, GEO_UI, LAYER_LABELS } from '../../i18n/geoTranslations';
 import { GeoDistanceService, RoutingProvider } from '../../services/geo/geoEngine';
-import { DentalAvailabilityService } from '../../services/geo/availabilityService';
+import { DentalAvailabilityService, getTodayVietnamDate } from '../../services/geo/availabilityService';
 import { useDenhub } from '../../services/store';
 import type { GeoDentistSummary, GeoEntity, TravelMode } from '../../types/geo';
 import { Button, SafeImage } from '../ui/Primitives';
@@ -14,6 +14,7 @@ interface Clinic360DrawerProps {
   distanceKm: number | null;
   origin: { lat: number; lng: number };
   travelMode: TravelMode;
+  selectedDate?: string;
   onClose: () => void;
 }
 
@@ -23,36 +24,83 @@ export const Clinic360Drawer: React.FC<Clinic360DrawerProps> = ({
   distanceKm,
   origin,
   travelMode,
+  selectedDate,
   onClose,
 }) => {
-  const { locale, navigate, favorites, toggleFavorite, compareIds, toggleCompare, appointments } = useDenhub();
+  const { locale, navigate, favorites, toggleFavorite, compareIds, toggleCompare, appointments, pushToast } = useDenhub();
   if (!entity) return null;
 
   const ui = GEO_UI[locale];
+  const ext = GEO_EXTENDED_UI[locale];
+  const effectiveDate = selectedDate || getTodayVietnamDate();
   const isFav = favorites.includes(entity.id);
   const isComp = compareIds.includes(entity.id);
   const routeEst = RoutingProvider.estimate(origin.lat, origin.lng, entity.lat, entity.lng, travelMode);
-  const slots = DentalAvailabilityService.getBranchSlots(appointments, entity.branchId, '2026-12-26');
+  const canShowSlots =
+    entity.category !== 'lab' &&
+    entity.category !== 'supplier' &&
+    (entity.isDemo || entity.availabilityKnown === true);
+  const slots = canShowSlots
+    ? DentalAvailabilityService.getBranchSlots(appointments, entity.branchId, effectiveDate)
+    : [];
   const openSlots = slots.filter((s) => s.available);
+
+  const verificationLabel = entity.verified
+    ? entity.isDemo
+      ? ext.verifiedDemo
+      : ext.verifiedPublic
+    : entity.verificationStatus === 'pending'
+    ? ext.pendingVerify
+    : ext.unverified;
+
+  const sourceLabel =
+    entity.dataSource === 'osm_public'
+      ? ext.sourceOsm
+      : entity.dataSource === 'supabase_branch'
+      ? ext.sourceBranch
+      : entity.dataSource === 'self_registered'
+      ? ext.sourceSelf
+      : entity.dataSource === 'admin_verified'
+      ? ext.sourceAdmin
+      : ext.sourceDemo;
+
+  const handleShare = async () => {
+    const shareUrl = `${window.location.origin}/clinics/${entity.slug}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: entity.name, text: entity.address, url: shareUrl });
+        return;
+      }
+      await navigator.clipboard.writeText(shareUrl);
+      pushToast(ext.shareCopied, 'ok');
+    } catch {
+      pushToast(ext.shareCopied, 'info');
+    }
+  };
 
   return (
     <div className="bg-white border border-[#D6E2E4] rounded-md overflow-hidden flex flex-col">
-      <div className="relative h-40 bg-[#EFF7F6]">
-        <SafeImage src={entity.image} alt={entity.name} className="w-full h-full object-cover" />
+      <div className="relative h-36 bg-[#EFF7F6]">
+        {entity.image ? (
+          <SafeImage src={entity.image} alt={entity.name} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-xs text-[#5D6F80]">
+            {LAYER_LABELS[entity.category][locale]}
+          </div>
+        )}
         <button
           onClick={onClose}
           className="absolute top-2.5 right-2.5 p-1.5 bg-white/95 border border-[#D6E2E4] rounded-md text-[#0F2233] cursor-pointer"
-          aria-label="Đóng"
+          aria-label={ext.closeLabel}
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="p-4 space-y-3.5 text-xs">
+      <div className="p-4 space-y-3 text-xs">
         <div>
           <p className="text-[11px] font-medium text-[#0B4F54]">
-            {LAYER_LABELS[entity.category][locale]} · {entity.verified ? 'Xác minh mẫu' : entity.verificationStatus === 'pending' ? 'Chờ xác minh' : 'Chưa xác minh'}
-            {entity.sponsored ? ` · ${ui.sponsoredLabel}` : ` · ${ui.organicLabel}`}
+            {LAYER_LABELS[entity.category][locale]} · {verificationLabel} · {sourceLabel}
           </p>
           <h3 className="text-base font-semibold text-[#0F2233] mt-0.5 leading-snug">{entity.name}</h3>
           <p className="text-[#5D6F80] mt-1 flex items-start gap-1.5">
@@ -63,68 +111,73 @@ export const Clinic360Drawer: React.FC<Clinic360DrawerProps> = ({
 
         <div className="grid grid-cols-2 gap-2 p-2.5 bg-[#F7FAFA] border border-[#D6E2E4] rounded">
           <div>
-            <p className="text-[11px] text-[#5D6F80]">Khoảng cách ước tính</p>
+            <p className="text-[11px] text-[#5D6F80]">{ext.distanceLabel}</p>
             <p className="font-mono font-semibold text-[#0F2233] tabular-nums">{GeoDistanceService.formatKm(distanceKm)}</p>
           </div>
           <div>
-            <p className="text-[11px] text-[#5D6F80]">Giá tham khảo</p>
+            <p className="text-[11px] text-[#5D6F80]">{ext.priceLabel}</p>
             <p className="font-mono font-semibold text-[#0B4F54] tabular-nums">
-              {formatVnd(entity.indicativePriceMinVnd, locale)}+
+              {entity.indicativePriceMinVnd > 0 ? `${formatVnd(entity.indicativePriceMinVnd, locale)}+` : '—'}
             </p>
           </div>
           <div className="col-span-2 text-[11px] text-[#5D6F80] flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5" /> {entity.openingHours} · Đánh giá mẫu {entity.rating} ({entity.reviewCount})
+            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {entity.openingHours || ext.noHoursData}
+              {entity.rating > 0 ? ` · ${entity.rating} (${entity.reviewCount})` : ''}
+            </span>
           </div>
-          <div className="col-span-2 text-[11px] text-[#3E5163] flex items-center gap-1.5">
-            <Phone className="w-3.5 h-3.5" /> {entity.phone}
-          </div>
+          {entity.phone && (
+            <div className="col-span-2 text-[11px] text-[#3E5163] flex items-center gap-1.5">
+              <Phone className="w-3.5 h-3.5 shrink-0" />
+              <a href={`tel:${entity.phone.replace(/\s+/g, '')}`} className="hover:text-[#0B4F54]">
+                {entity.phone}
+              </a>
+            </div>
+          )}
         </div>
 
-        {/* Authoritative Shared Availability */}
         {entity.category !== 'lab' && entity.category !== 'supplier' && (
           <div>
             <p className="font-semibold text-[#0F2233] flex items-center gap-1.5 mb-1.5">
               <Calendar className="w-3.5 h-3.5 text-[#0B4F54]" />
-              {ui.availableToday} ({openSlots.length}/{slots.length} khung giờ)
+              {canShowSlots
+                ? `${ui.availableToday} (${effectiveDate}: ${openSlots.length}/${slots.length})`
+                : ext.availabilityUnknown}
             </p>
-            <div className="flex flex-wrap gap-1.5">
-              {slots.map((s) => (
-                <button
-                  key={s.time}
-                  disabled={!s.available}
-                  onClick={() => navigate(`/booking?branchId=${entity.branchId || 'br-01'}`)}
-                  className={`px-2 py-1 rounded border font-mono text-[11px] tabular-nums ${
-                    s.available
-                      ? 'bg-[#EFF7F6] text-[#0B4F54] border-[#B8CDD0] hover:bg-[#0B4F54] hover:text-white cursor-pointer'
-                      : 'bg-[#F7FAFA] text-[#98A2B3] border-[#E4E7EC] line-through cursor-not-allowed'
-                  }`}
-                >
-                  {s.time}
-                </button>
-              ))}
-            </div>
+            {canShowSlots && (
+              <div className="flex flex-wrap gap-1.5">
+                {slots.map((s) => (
+                  <button
+                    key={s.time}
+                    disabled={!s.available}
+                    onClick={() => navigate(`/booking?branchId=${entity.branchId || 'br-01'}`)}
+                    className={`px-2 py-1 rounded border font-mono text-[11px] tabular-nums ${
+                      s.available
+                        ? 'bg-[#EFF7F6] text-[#0B4F54] border-[#B8CDD0] hover:bg-[#0B4F54] hover:text-white cursor-pointer'
+                        : 'bg-[#F7FAFA] text-[#98A2B3] border-[#E4E7EC] line-through cursor-not-allowed'
+                    }`}
+                  >
+                    {s.time}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
-        <div>
-          <p className="font-semibold text-[#0F2233] mb-1">Chuyên khoa & tiện ích</p>
-          <p className="text-[#3E5163]">{entity.specialties.map((s) => specialtyLabel(s, locale)).join(' · ')}</p>
-          <p className="text-[#5D6F80] mt-1">
-            {[
-              entity.hasParking ? 'Đậu xe' : null,
-              entity.wheelchairAccessible ? 'Xe lăn' : null,
-              entity.hasPediatricServices ? 'Trẻ em' : null,
-              entity.insuranceAccepted.length ? `BH: ${entity.insuranceAccepted.length}` : null,
-              `Ngôn ngữ: ${entity.supportedLanguages.join('/').toUpperCase()}`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-        </div>
+        {entity.specialties.length > 0 && (
+          <div>
+            <p className="font-semibold text-[#0F2233] mb-1">{ext.specialtiesLabel}</p>
+            <p className="text-[#3E5163]">{entity.specialties.map((s) => specialtyLabel(s, locale)).join(' · ')}</p>
+          </div>
+        )}
 
         {dentists.length > 0 && (
           <div>
-            <p className="font-semibold text-[#0F2233] mb-1">Bác sĩ tại cơ sở ({dentists.length})</p>
+            <p className="font-semibold text-[#0F2233] mb-1">
+              {ext.dentistsLabel} ({dentists.length})
+            </p>
             <div className="space-y-1">
               {dentists.slice(0, 2).map((d) => (
                 <p key={d.id} className="text-[#3E5163]">
@@ -148,20 +201,27 @@ export const Clinic360Drawer: React.FC<Clinic360DrawerProps> = ({
           <button
             onClick={() => toggleFavorite(entity.id)}
             className={`p-2 rounded-md border cursor-pointer ${isFav ? 'border-[#B42318] text-[#B42318]' : 'border-[#D6E2E4] text-[#5D6F80]'}`}
-            aria-label="Lưu yêu thích"
+            aria-label={ext.shareBtn}
           >
             <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}`} />
           </button>
           <button
             onClick={() => toggleCompare(entity.id)}
             className={`p-2 rounded-md border cursor-pointer ${isComp ? 'border-[#0B4F54] text-[#0B4F54] bg-[#EFF7F6]' : 'border-[#D6E2E4] text-[#5D6F80]'}`}
-            aria-label="So sánh"
+            aria-label={ext.compareBtn}
           >
             <Scale className="w-3.5 h-3.5" />
           </button>
+          <button
+            onClick={() => void handleShare()}
+            className="p-2 rounded-md border border-[#D6E2E4] text-[#5D6F80] hover:text-[#0B4F54] cursor-pointer"
+            aria-label={ext.shareBtn}
+          >
+            <Share2 className="w-3.5 h-3.5" />
+          </button>
         </div>
 
-        <div className="flex flex-wrap gap-2 text-[11px]">
+        <div className="flex flex-wrap gap-3 text-[11px]">
           <button onClick={() => navigate(`/clinics/${entity.slug}`)} className="text-[#0B4F54] font-semibold hover:underline cursor-pointer">
             {ui.clinic360} →
           </button>
@@ -172,6 +232,9 @@ export const Clinic360Drawer: React.FC<Clinic360DrawerProps> = ({
             {ui.directionsGoogle}
           </a>
         </div>
+        {entity.sourceAttribution && (
+          <p className="text-[10px] text-[#5D6F80]">{entity.sourceAttribution}</p>
+        )}
       </div>
     </div>
   );

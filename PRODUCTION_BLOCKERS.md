@@ -1,12 +1,12 @@
-# Production Blockers — DENHUB V1.0 Commercial Release
+# Production Blockers — DENHUB V7.1 Commercial Release
 
-Do **not** promote to live clinical/commercial patient traffic until every blocker below is cleared:
+Không mở lưu lượng bệnh nhân/thanh toán thương mại thật trước khi xử lý toàn bộ các điểm chặn sau:
 
-1. **Supabase Auth & MFA (`BLOCKED`)**: Provision project, configure email verification & MFA, disable demo accounts in Production.
-2. **PostgreSQL Setup & RLS Negative Tests (`BLOCKED`)**: Execute `supabase/DENHUB_PRODUCTION_SETUP.sql` on a fresh Supabase PostgreSQL DB (master data only, zero business rows), verify the closing `pg_tables` RLS query, then run cross-tenant/branch/patient negative tests.
-3. **Private Medical Storage & Signed URLs (`BLOCKED`)**: Verify the 6 private buckets in `DENHUB_PRODUCTION_SETUP.sql` return `403` for anon/cross-org users and issue short-lived signed URLs (`60–300s`) via `requestPrivateMedicalSignedUrl`.
-4. **Live PayOS Server Webhook (`BLOCKED`)**: Deploy server-side `/api/webhooks/payos` using `PAYOS_CHECKSUM_KEY` (HMAC) before enabling real payments.
-5. **SMTP / SMS / Zalo ZNS (`BLOCKED`)**: Configure provider credentials for live account verification, password resets, and reminders.
-6. **Playwright E2E & Mobile Browser QA (`NOT RUN`)**: Run automated TEST 01–08 specs across Chromium/mobile viewports.
-7. **Live Vercel Deployment Verification (`NOT RUN`)**: Import `.env.vercel.import.example`, populate Encrypted secrets, redeploy `https://denhub-iota.vercel.app/`, verify deep links & headers.
-8. **Independent Security & Legal Sign-off (`BLOCKED`)**: Third-party pentest, WAF/rate-limiting, backup/restore drill, statutory e-Invoice, DICOM regulatory validation, and personal data protection compliance review.
+1. **Chạy SQL cộng thêm V7.1 trên Supabase thật (`BLOCKED`):** Chạy `supabase/DENHUB_V7_1_FINAL_SETUP.sql` (hợp nhất `007`, `008` và `geo_directory_entries`) trên `hedpqmuqjtsowjvnagth.supabase.co`. **Không** reset DB và **không** chạy lại `DENHUB_PRODUCTION_SETUP.sql` (68 bảng baseline).
+2. **Nạp dữ liệu cơ sở nha khoa thật (`BLOCKED`):** Hiện `geo_directory_entries` / `branches` chưa được truy vấn live từ sandbox; bản đồ Production sẽ hiển thị rỗng an toàn (fail-closed) cho đến khi dữ liệu thật có nguồn xác minh được đồng bộ.
+3. **Liên kết `SUPER_OWNER` của TIM (`BLOCKED`):** Xác minh `email_confirmed_at` + bật TOTP MFA cho `taminhnghia.com@gmail.com` rồi gọi RPC `claim_tim_super_owner()`.
+4. **Kiểm thử RLS âm & Storage riêng tư live (`BLOCKED`):** Chạy kiểm thử chéo tổ chức/chi nhánh/bệnh nhân và xác nhận 6 bucket y tế private trả `403` cho truy cập trái phép.
+5. **PayOS Live Webhook (`LOCKED — HTTP 503`):** Giữ `PAYOS_LIVE_ENABLED=false` đến khi cấu hình `PAYOS_CHECKSUM_KEY` và kiểm thử chữ ký HMAC thật.
+6. **SMTP / Resend / Push VAPID (`BLOCKED`):** Cấu hình khóa gửi email xác minh/đặt lại mật khẩu và khóa Push thật trước khi bật thông báo sản xuất.
+7. **Git Sync & Live Vercel Deploy (`NOT_RUN_IN_SANDBOX`):** Sandbox AIS không chứa `.git` và không có `package-lock.json` (dùng `bun.lock`); cần đồng bộ lên `github.com/taminhnghia/DENHUB`, deploy `https://denhub-iota.vercel.app/`, và kiểm tra `/api/health`.
+8. **QA trình duyệt Desktop/Mobile & Bảo mật/Pháp lý độc lập (`NOT_RUN`):** Chụp/kiểm thử bản đồ MapLibre + Leaflet thực tế trên desktop/mobile, kiểm thử xâm nhập, WAF/rate-limit (`owner_recovery_requests`), backup/restore, hóa đơn điện tử và tuân thủ bảo vệ dữ liệu y tế/cá nhân.

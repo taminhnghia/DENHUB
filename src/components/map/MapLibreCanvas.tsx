@@ -45,49 +45,76 @@ const MapLibreCanvas: React.FC<MapLibreCanvasProps> = ({
   const styleReadyRef = useRef(false);
   const lastFlyRef = useRef('');
 
-  const buildGeoJson = (list: GeoEntity[]) => ({
-    type: 'FeatureCollection' as const,
-    features: list.map((e) => ({
-      type: 'Feature' as const,
-      geometry: { type: 'Point' as const, coordinates: [e.lng, e.lat] },
-      properties: {
-        id: e.id,
-        name: e.name,
-        category: e.category,
-        color: LAYER_COLORS[e.category] || '#0B4F54',
-        priceLabel: `${Math.round(e.indicativePriceMinVnd / 1000)}k`,
-        selected: e.id === selectedId ? 1 : 0,
-      },
-    })),
+  // Keep latest callbacks/props inside refs to avoid stale closures in mount-only effect
+  const onStateChangeRef = useRef(onStateChange);
+  const onMoveEndRef = useRef(onMoveEnd);
+  const onSelectEntityRef = useRef(onSelectEntity);
+  const onPickCoordRef = useRef(onPickCoord);
+  const entitiesRef = useRef(entities);
+  const selectedIdRef = useRef(selectedId);
+  const showPricesRef = useRef(showPrices);
+
+  useEffect(() => {
+    onStateChangeRef.current = onStateChange;
+    onMoveEndRef.current = onMoveEnd;
+    onSelectEntityRef.current = onSelectEntity;
+    onPickCoordRef.current = onPickCoord;
+    entitiesRef.current = entities;
+    selectedIdRef.current = selectedId;
+    showPricesRef.current = showPrices;
   });
 
-  // Init MapLibre once
-  useEffect(() => {
-    if (!containerRef.current) return;
+  const buildGeoJson = (list: GeoEntity[], activeId: string) => ({
+    type: 'FeatureCollection' as const,
+    features: list
+      .filter((e) => MapProviderService.isValidCoord(e.lat, e.lng))
+      .map((e) => ({
+        type: 'Feature' as const,
+        geometry: { type: 'Point' as const, coordinates: [e.lng, e.lat] },
+        properties: {
+          id: e.id,
+          name: e.name,
+          category: e.category,
+          color: LAYER_COLORS[e.category] || '#0B4F54',
+          priceLabel:
+            Number.isFinite(e.indicativePriceMinVnd) && e.indicativePriceMinVnd > 0
+              ? `${Math.round(e.indicativePriceMinVnd / 1000)}k`
+              : '',
+          selected: e.id === activeId ? 1 : 0,
+        },
+      })),
+  });
 
-    if (!navigator.onLine) {
-      onStateChange('OFFLINE', 'Trình duyệt đang ngoại tuyến.');
+  // Init MapLibre once with bounded watchdog, ResizeObserver, and fatal/non-fatal error filtering
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      onStateChangeRef.current('OFFLINE', 'Browser offline.');
       return;
     }
 
     if (!MapProviderService.detectWebGL()) {
-      onStateChange('WEBGL_UNAVAILABLE', 'Không phát hiện hỗ trợ WebGL trên trình duyệt này.');
+      onStateChangeRef.current('WEBGL_UNAVAILABLE', 'WebGL unavailable on this browser.');
       return;
     }
 
-    onStateChange('INITIALIZING', 'Khởi tạo MapLibre GL JS + OpenFreeMap.');
+    onStateChangeRef.current('INITIALIZING', 'Initializing MapLibre GL + OpenFreeMap.');
     let didLoad = false;
+    let disposed = false;
+    let errorCount = 0;
     let map: maplibregl.Map;
 
     const watchdog = window.setTimeout(() => {
-      if (!didLoad) {
-        onStateChange('PROVIDER_ERROR', 'Quá thời gian tải vector style OpenFreeMap (7s).');
+      if (!didLoad && !disposed) {
+        onStateChangeRef.current('PROVIDER_ERROR', 'OpenFreeMap vector style timed out (6s).');
       }
-    }, 7000);
+    }, 6000);
 
     try {
       map = new maplibregl.Map({
-        container: containerRef.current,
+        container: el,
         style: MapProviderService.getStyleUrl(styleId),
         center: [center.lng, center.lat],
         zoom,
@@ -95,28 +122,47 @@ const MapLibreCanvas: React.FC<MapLibreCanvasProps> = ({
       });
     } catch (err) {
       window.clearTimeout(watchdog);
-      onStateChange('PROVIDER_ERROR', err instanceof Error ? err.message : 'Lỗi khởi tạo MapLibre.');
+      onStateChangeRef.current('PROVIDER_ERROR', err instanceof Error ? err.message : 'MapLibre constructor failed.');
       return;
     }
 
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
-    map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: MapProviderService.attribution }), 'bottom-right');
+    map.addControl(
+      new maplibregl.AttributionControl({ compact: true, customAttribution: MapProviderService.attribution }),
+      'bottom-right',
+    );
 
-    onStateChange('LOADING_STYLE', `Đang tải style OpenFreeMap: ${styleId}`);
+    // Resize safely whenever container transitions (mobile toggle, fullscreen, drawer resize)
+    const scheduleResize = () => {
+      if (disposed) return;
+      requestAnimationFrame(() => {
+        if (!disposed && mapRef.current) {
+          try {
+            mapRef.current.resize();
+          } catch {
+            // ignore transient resize errors during unmount
+          }
+        }
+      });
+    };
+    scheduleResize();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleResize) : null;
+    ro?.observe(el);
+
+    onStateChangeRef.current('LOADING_STYLE', `Loading OpenFreeMap style: ${styleId}`);
 
     const syncLayers = () => {
-      if (!map.isStyleLoaded()) return;
+      if (disposed || !map.isStyleLoaded()) return;
       if (!map.getSource('denhub-entities')) {
         map.addSource('denhub-entities', {
           type: 'geojson',
-          data: buildGeoJson(entities),
+          data: buildGeoJson(entitiesRef.current, selectedIdRef.current),
           cluster: !pickerMode,
           clusterMaxZoom: 13,
           clusterRadius: 46,
         });
 
-        // Native Cluster Circle Layer
         map.addLayer({
           id: 'denhub-clusters',
           type: 'circle',
@@ -142,7 +188,6 @@ const MapLibreCanvas: React.FC<MapLibreCanvasProps> = ({
           paint: { 'text-color': '#FFFFFF' },
         });
 
-        // Unclustered Point Layer
         map.addLayer({
           id: 'denhub-points',
           type: 'circle',
@@ -156,7 +201,6 @@ const MapLibreCanvas: React.FC<MapLibreCanvasProps> = ({
           },
         });
 
-        // Optional Price Tag Label Layer
         map.addLayer({
           id: 'denhub-price-labels',
           type: 'symbol',
@@ -167,7 +211,7 @@ const MapLibreCanvas: React.FC<MapLibreCanvasProps> = ({
             'text-size': 10,
             'text-offset': [0, 1.5],
             'text-anchor': 'top',
-            visibility: showPrices ? 'visible' : 'none',
+            visibility: showPricesRef.current ? 'visible' : 'none',
           },
           paint: {
             'text-color': '#0F2233',
@@ -180,9 +224,9 @@ const MapLibreCanvas: React.FC<MapLibreCanvasProps> = ({
           const features = map.queryRenderedFeatures(e.point, { layers: ['denhub-clusters'] });
           if (!features.length) return;
           const clusterId = features[0].properties?.cluster_id;
-          const src = map.getSource('denhub-entities') as maplibregl.GeoJSONSource;
+          const src = map.getSource('denhub-entities') as maplibregl.GeoJSONSource | undefined;
           const geom = features[0].geometry;
-          if (geom.type !== 'Point') return;
+          if (!src || geom.type !== 'Point') return;
           const coords: [number, number] = [geom.coordinates[0], geom.coordinates[1]];
           try {
             const expansionZoom = await src.getClusterExpansionZoom(clusterId);
@@ -194,7 +238,7 @@ const MapLibreCanvas: React.FC<MapLibreCanvasProps> = ({
 
         map.on('click', 'denhub-points', (e: maplibregl.MapLayerMouseEvent) => {
           const id = e.features?.[0]?.properties?.id;
-          if (id) onSelectEntity(String(id));
+          if (id) onSelectEntityRef.current(String(id));
         });
 
         map.on('mouseenter', 'denhub-points', () => {
@@ -207,43 +251,56 @@ const MapLibreCanvas: React.FC<MapLibreCanvasProps> = ({
     };
 
     map.on('load', () => {
+      if (disposed) return;
       didLoad = true;
       styleReadyRef.current = true;
       window.clearTimeout(watchdog);
       syncLayers();
-      onStateChange('READY', `OpenFreeMap (${styleId}) tải thành công.`);
+      scheduleResize();
+      onStateChangeRef.current('READY', `OpenFreeMap (${styleId}) loaded.`);
     });
 
     map.on('style.load', () => {
+      if (disposed) return;
+      styleReadyRef.current = true;
       syncLayers();
     });
 
+    // Distinguish fatal style/provider failures from isolated transient tile errors
     map.on('error', (evt: maplibregl.ErrorEvent) => {
+      if (disposed) return;
+      const msg = evt.error?.message || '';
+      const isFatalStyle = /style|failed to fetch|cors|network|webgl/i.test(msg);
       if (!didLoad) {
-        window.clearTimeout(watchdog);
-        onStateChange('PROVIDER_ERROR', evt.error?.message || 'Không thể tải tile bản đồ OpenFreeMap.');
+        errorCount += 1;
+        if (isFatalStyle || errorCount >= 3) {
+          window.clearTimeout(watchdog);
+          onStateChangeRef.current('PROVIDER_ERROR', msg || 'OpenFreeMap style/tile request failed.');
+        }
       }
     });
 
     map.on('moveend', () => {
-      if (!onMoveEnd) return;
+      if (disposed || !onMoveEndRef.current) return;
       const c = map.getCenter();
       const b = map.getBounds();
-      onMoveEnd(
+      onMoveEndRef.current(
         { lat: Number(c.lat.toFixed(5)), lng: Number(c.lng.toFixed(5)) },
         Number(map.getZoom().toFixed(2)),
         { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() },
       );
     });
 
-    if (pickerMode && onPickCoord) {
+    if (pickerMode) {
       map.on('click', (e: maplibregl.MapMouseEvent) => {
-        onPickCoord(Number(e.lngLat.lat.toFixed(5)), Number(e.lngLat.lng.toFixed(5)));
+        onPickCoordRef.current?.(Number(e.lngLat.lat.toFixed(5)), Number(e.lngLat.lng.toFixed(5)));
       });
     }
 
     return () => {
+      disposed = true;
       window.clearTimeout(watchdog);
+      ro?.disconnect();
       styleReadyRef.current = false;
       map.remove();
       mapRef.current = null;
@@ -251,13 +308,15 @@ const MapLibreCanvas: React.FC<MapLibreCanvasProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Switch OpenFreeMap Style
+  // Switch OpenFreeMap Style safely (guard styleReadyRef until style.load fires)
+  const initialStyleRef = useRef(styleId);
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !styleReadyRef.current) return;
+    if (!map || styleId === initialStyleRef.current) return;
+    initialStyleRef.current = styleId;
+    styleReadyRef.current = false;
     map.setStyle(MapProviderService.getStyleUrl(styleId));
-    onStateChange('LOADING_STYLE', `Chuyển style sang ${styleId}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    onStateChangeRef.current('LOADING_STYLE', `Switching style to ${styleId}`);
   }, [styleId]);
 
   // Update GeoJSON data + price visibility
@@ -265,11 +324,10 @@ const MapLibreCanvas: React.FC<MapLibreCanvasProps> = ({
     const map = mapRef.current;
     if (!map || !styleReadyRef.current) return;
     const src = map.getSource('denhub-entities') as maplibregl.GeoJSONSource | undefined;
-    if (src) src.setData(buildGeoJson(entities));
+    if (src) src.setData(buildGeoJson(entities, selectedId));
     if (map.getLayer('denhub-price-labels')) {
       map.setLayoutProperty('denhub-price-labels', 'visibility', showPrices ? 'visible' : 'none');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entities, selectedId, showPrices]);
 
   // Toggle optional 3D pitch
@@ -300,12 +358,11 @@ const MapLibreCanvas: React.FC<MapLibreCanvasProps> = ({
         .addTo(map);
       pickerMarkerRef.current.on('dragend', () => {
         const p = pickerMarkerRef.current?.getLngLat();
-        if (p && onPickCoord) onPickCoord(Number(p.lat.toFixed(5)), Number(p.lng.toFixed(5)));
+        if (p) onPickCoordRef.current?.(Number(p.lat.toFixed(5)), Number(p.lng.toFixed(5)));
       });
     } else {
       pickerMarkerRef.current.setLngLat([pickerCoord.lng, pickerCoord.lat]);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickerMode, pickerCoord?.lat, pickerCoord?.lng]);
 
   // Destination reference pins
@@ -318,7 +375,7 @@ const MapLibreCanvas: React.FC<MapLibreCanvasProps> = ({
     );
   }, [destinations]);
 
-  return <div ref={containerRef} className="w-full h-full min-h-[420px]" />;
+  return <div ref={containerRef} className="w-full h-full min-h-[360px]" data-map-engine="maplibre" />;
 };
 
 export default MapLibreCanvas;

@@ -10,7 +10,14 @@ import {
   ROLE_DEFINITIONS,
 } from '../src/services/authz';
 import { calcInvoiceTotals, createIdempotencyKey, sanitizeNotificationText } from '../src/services/adapters';
-import { DentalAvailabilityService } from '../src/services/geo/availabilityService';
+import {
+  DentalAvailabilityService,
+  VIETNAM_TIMEZONE,
+  getTodayVietnamDate,
+  isValidIsoDate,
+} from '../src/services/geo/availabilityService';
+import { loadProductionGeoEntities } from '../src/services/geo/supabaseGeoLoader';
+import { GEO_EXTENDED_UI } from '../src/i18n/geoTranslations';
 import {
   buildCanonicalPayosQuery,
   validatePayosRequest,
@@ -596,6 +603,99 @@ test('AI safety guard: blocks diagnosis/prescription prompts and redacts email, 
   assert.equal(safeWithPii.piiRedactedText.includes('0901234567'), false);
   assert.equal(safeWithPii.piiRedactedText.includes('012345678901'), false);
   assert.equal(safeWithPii.piiRedactedText.includes('K02.1'), false);
+});
+
+// 13. DENHUB V7.1 — Map Recovery, Real Geo Fail-Closed, Timezone Dates, VI/EN Purity, SQL V7.1 & PWA Cache
+test('V7.1 Timezone dates: uses Asia/Ho_Chi_Minh boundary and rejects invalid ISO calendar dates', () => {
+  assert.equal(VIETNAM_TIMEZONE, 'Asia/Ho_Chi_Minh');
+  // 2027-01-01T18:30:00Z is already 2027-01-02 01:30 in Asia/Ho_Chi_Minh (UTC+7)
+  assert.equal(getTodayVietnamDate(new Date('2027-01-01T18:30:00Z')), '2027-01-02');
+  assert.equal(isValidIsoDate('2027-01-02'), true);
+  assert.equal(isValidIsoDate('2026-02-31'), false);
+  assert.equal(isValidIsoDate('2026-13-01'), false);
+  assert.equal(isValidIsoDate('not-a-date'), false);
+  assert.equal(isValidIsoDate(null), false);
+});
+
+test('V7.1 DENHUB_V7_1_FINAL_SETUP.sql invariants: single transaction, zero destructive SQL, 10 RLS tables, geo_directory_entries', () => {
+  const sql = fs.readFileSync('supabase/DENHUB_V7_1_FINAL_SETUP.sql', 'utf8');
+  const sqlNoComments = sql.replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.equal((sqlNoComments.match(/^BEGIN;/gm) || []).length, 1);
+  assert.equal((sqlNoComments.match(/^COMMIT;/gm) || []).length, 1);
+  assert.equal(/\bDROP\s+TABLE\b/i.test(sqlNoComments), false);
+  assert.equal(/\bTRUNCATE\b/i.test(sqlNoComments), false);
+  assert.equal(/\bDELETE\s+FROM\b/i.test(sqlNoComments), false);
+
+  const tables = [
+    'cms_contents',
+    'promotions',
+    'push_subscriptions',
+    'external_identity_links',
+    'patient_intake_gate',
+    'tim_role_hierarchy',
+    'system_owners',
+    'owner_audit_logs',
+    'owner_recovery_requests',
+    'geo_directory_entries',
+  ];
+  for (const tbl of tables) {
+    assert.ok(sql.includes(`ALTER TABLE public.${tbl} ENABLE ROW LEVEL SECURITY;`), `V7.1 SQL missing RLS on ${tbl}`);
+  }
+  assert.ok(sql.includes('dedup_key'), 'geo_directory_entries must include dedup_key');
+  assert.ok(sql.includes('data_source'), 'geo_directory_entries must include data_source');
+  assert.ok(/allow_real_patient_intake BOOLEAN NOT NULL DEFAULT FALSE/.test(sql), 'patient_intake_gate must default FALSE');
+  assert.ok(/REVOKE ALL ON FUNCTION public\.claim_tim_super_owner\(\)/i.test(sql), 'Missing REVOKE on claim_tim_super_owner');
+  assert.ok(/GRANT EXECUTE ON FUNCTION public\.claim_tim_super_owner\(\)/i.test(sql), 'Missing GRANT on claim_tim_super_owner');
+});
+
+test('V7.1 loadProductionGeoEntities: fail-closed when unconfigured and never falls back to demo rows', async () => {
+  const res = await loadProductionGeoEntities();
+  assert.equal(res.entities.length, 0);
+  assert.equal(res.source, 'unconfigured');
+});
+
+test('V7.1 GEO_EXTENDED_UI: pure VI/EN key parity with no empty strings', () => {
+  const viKeys = Object.keys(GEO_EXTENDED_UI.vi).sort();
+  const enKeys = Object.keys(GEO_EXTENDED_UI.en).sort();
+  assert.deepEqual(viKeys, enKeys);
+  for (const key of viKeys) {
+    const viVal = (GEO_EXTENDED_UI.vi as unknown as Record<string, unknown>)[key];
+    const enVal = (GEO_EXTENDED_UI.en as unknown as Record<string, unknown>)[key];
+    if (Array.isArray(viVal) && Array.isArray(enVal)) {
+      assert.equal(viVal.length, enVal.length, `Array length mismatch for ${key}`);
+      assert.ok(viVal.length > 0, `Empty array for ${key}`);
+    } else if (typeof viVal === 'string' && typeof enVal === 'string') {
+      assert.ok(viVal.trim().length > 0, `Empty VI string for ${key}`);
+      assert.ok(enVal.trim().length > 0, `Empty EN string for ${key}`);
+    }
+  }
+});
+
+test('V7.1 Map recovery & PWA cache invariants in source files', () => {
+  const mapLibre = fs.readFileSync('src/components/map/MapLibreCanvas.tsx', 'utf8');
+  assert.ok(mapLibre.includes('ResizeObserver'), 'MapLibreCanvas missing ResizeObserver');
+  assert.ok(mapLibre.includes('.resize()'), 'MapLibreCanvas missing resize() call');
+
+  const leaflet = fs.readFileSync('src/components/map/LeafletFallbackCanvas.tsx', 'utf8');
+  assert.ok(leaflet.includes('ResizeObserver'), 'LeafletFallbackCanvas missing ResizeObserver');
+  assert.ok(leaflet.includes('invalidateSize'), 'LeafletFallbackCanvas missing invalidateSize()');
+  assert.ok(leaflet.includes('zoomend'), 'LeafletFallbackCanvas missing zoomend dynamic re-clustering');
+  assert.ok(leaflet.includes('textContent'), 'LeafletFallbackCanvas should use safe textContent for tooltips');
+
+  assert.ok(fs.existsSync('src/components/map/MapErrorBoundary.tsx'), 'Missing MapErrorBoundary.tsx');
+
+  const viteCfg = fs.readFileSync('vite.config.ts', 'utf8');
+  assert.ok(viteCfg.includes("cacheId: 'denhub-v7.1'"), 'vite.config.ts missing denhub-v7.1 cacheId');
+  assert.ok(viteCfg.includes('cleanupOutdatedCaches: true'), 'vite.config.ts missing cleanupOutdatedCaches');
+  assert.ok(viteCfg.includes("handler: 'NetworkOnly'"), 'vite.config.ts missing NetworkOnly for API/Supabase');
+  assert.ok(viteCfg.includes("handler: 'NetworkFirst'"), 'vite.config.ts missing NetworkFirst for navigation');
+
+  const mainTsx = fs.readFileSync('src/main.tsx', 'utf8');
+  assert.ok(mainTsx.includes('vite:preloadError'), 'main.tsx missing vite:preloadError handler');
+  assert.ok(mainTsx.includes('denhub_chunk_reload_v7_1'), 'main.tsx missing bounded reload flag');
+
+  const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')) as { version: string };
+  assert.equal(pkg.version, '7.1.0');
 });
 
 Promise.all(pendingTests).then(() => {

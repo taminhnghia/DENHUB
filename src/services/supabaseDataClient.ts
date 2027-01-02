@@ -30,6 +30,7 @@ const ALLOWED_TABLES = new Set([
   'reviews',
   'notifications',
   'loyalty_transactions',
+  'geo_directory_entries',
 ]);
 
 export async function querySupabaseTable<T>(

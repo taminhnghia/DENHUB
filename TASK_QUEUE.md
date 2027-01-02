@@ -1,25 +1,21 @@
-# TASK_QUEUE.md — DENHUB V7.0
+# TASK_QUEUE.md — DENHUB V7.1
 
 ## Hoàn thành trong mã nguồn (AIS)
-- [x] Tổ chức 4 hub thống nhất (`DENHUB Life`, `Clinic`, `Trade`, `Control`) & hợp đồng One ID
-- [x] PWA đầy đủ (`vite-plugin-pwa`, icon PNG thật, install prompt, banner offline không fallback Demo)
-- [x] Chế độ **Sáng / Tối** (`useTheme` + toggle trên `TopNav` và `WorkspaceShell`)
-- [x] `TIM Master Owner Standard V1.0` (`008_tim_master_owner_v1.sql`, `timOwner.ts`, `/admin/owner`)
-- [x] Serverless `/api/health.ts` (5 trạng thái thật, không lộ secret) & nâng cấp System Health Center
-- [x] Serverless `/api/ai/assistant.ts` (Gemini tùy chọn, `store: false`, chặn chẩn đoán/kê đơn & lọc PII)
-- [x] Serverless `/api/webhooks/payos.ts` (HMAC `timingSafeEqual`, khóa mặc định HTTP 503)
-- [x] Khóa tiếp nhận bệnh nhân thật ở Production (`BookingPage` + `patient_intake_gate = FALSE`)
-- [x] Mẫu biến môi trường duy nhất `.env.vercel.import.example`
-- [x] Tài liệu phối hợp MIT–KEI–AIS (`AGENTS.md`, `PROJECT_STATE.md`, `AI_HANDOVER.md`, `TASK_QUEUE.md`)
+- [x] **V7.0 nền tảng:** 4 hub thống nhất, One ID, PWA icons, Light/Dark mode, TIM Master Owner V1.0, `/api/health`, `/api/ai/assistant`, `/api/webhooks/payos` (khóa HTTP 503), khóa `patient_intake_gate = FALSE`
+- [x] **V7.1 P0 Map Recovery:** `MapErrorBoundary`, sửa stale closures, `ResizeObserver` + `resize()`/`invalidateSize()`, watchdog 6s, Leaflet `zoomend` re-clustering, XSS-safe tooltip
+- [x] **V7.1 Real Geo Loader:** `supabaseGeoLoader.ts` fail-closed ở `PRODUCTION` (`geo_directory_entries` → `branches`, không fallback Demo)
+- [x] **V7.1 Timezone-Safe Dates:** bỏ `'2026-12-26'`, dùng `Asia/Ho_Chi_Minh` (`getTodayVietnamDate()`, `isValidIsoDate()`)
+- [x] **V7.1 Nestra UX & VI/EN sạch:** `GEO_EXTENDED_UI`, mobile bottom sheet `bottom-14`, nút chia sẻ, bộ chọn ngày, nhãn nguồn/xác minh trung thực
+- [x] **V7.1 PWA Cache Recovery:** `cacheId: 'denhub-v7.1'`, `cleanupOutdatedCaches`, `NetworkOnly` `/api/*` & `*.supabase.co`, `NetworkFirst` navigation, tile TTL ngắn, `PWAUpdatePrompt`, bounded `ChunkLoadError` recovery
+- [x] **V7.1 SQL cộng thêm duy nhất:** `supabase/DENHUB_V7_1_FINAL_SETUP.sql`
+- [x] Nâng `package.json` lên `7.1.0` & đồng bộ toàn bộ tài liệu V7.1
 
 ## Tồn đọng cần GitHub / Vercel / Supabase live hoặc TIM thực hiện
-- [ ] **Git Sync:** Đối chiếu/merge có kiểm soát với `origin/main` (PR #1, commit `dfb2f8e1`) và commit lên GitHub
-- [ ] **Supabase Migration:** Chạy bổ sung `007` và `008` trên `hedpqmuqjtsowjvnagth.supabase.co` (không reset DB, không chạy lại 68 bảng)
+- [ ] **Git Sync:** Đối chiếu/merge có kiểm soát với `origin/main` (PR #1 / `dfb2f8e1`) và commit lên GitHub
+- [ ] **Lockfile Alignment:** Tạo/đồng bộ `package-lock.json` nếu CI dùng `npm ci` (hiện đang dùng `bun.lock`)
+- [ ] **Supabase SQL:** Chạy `supabase/DENHUB_V7_1_FINAL_SETUP.sql` trên `hedpqmuqjtsowjvnagth.supabase.co` (không reset DB, không chạy lại 68 bảng)
+- [ ] **Real Geo Data:** Nạp danh bạ cơ sở nha khoa Việt Nam thật có nguồn xác minh vào `geo_directory_entries` / `branches`
 - [ ] **Owner Claim:** Xác minh email + bật TOTP MFA cho `taminhnghia.com@gmail.com` rồi gọi RPC `claim_tim_super_owner()`
-- [ ] **Vercel Env & Deploy:** Import `.env.vercel.import.example` (điền secret Encrypted), deploy `denhub-iota.vercel.app`, kiểm tra `/api/health`
-- [ ] **External Ownership Check:** Xác nhận quyền chủ sở hữu trực tiếp trên GitHub, Vercel, Supabase, Domain/DNS
-- [ ] **Edge Protection:** Thêm rate-limit / CAPTCHA cho endpoint tạo `owner_recovery_requests` công khai
-- [ ] **Email & Push Live:** Nhập cấu hình SMTP/Resend và cặp VAPID keys khi sẵn sàng
-- [ ] **PayOS Live Gate:** Chỉ bật `PAYOS_LIVE_ENABLED=true` sau khi test thành công chữ ký HMAC thật
-- [ ] **Clinical Intake Gate:** Chỉ mở `patient_intake_gate.allow_real_patient_intake = TRUE` sau kiểm thử bảo mật độc lập & phê duyệt pháp lý
-- [ ] **Multilingual Expansion:** Hoàn thiện bản dịch đầy đủ `zh-CN`, `ja`, `ko`, `es` và bổ sung gói `th`
+- [ ] **Vercel Env & Deploy:** Import `.env.vercel.import.example` (Encrypted), deploy `denhub-iota.vercel.app`, kiểm tra `/api/health`
+- [ ] **Live Desktop/Mobile QA:** Chụp và kiểm tra bản đồ MapLibre/Leaflet + PWA update prompt trên thiết bị thật
+- [ ] **Edge Protection, SMTP/VAPID, PayOS & Clinical Gate:** Rate-limit `owner_recovery_requests`, SMTP/Resend, VAPID keys, xác minh HMAC PayOS live, audit bảo mật/pháp lý trước khi mở `patient_intake_gate`

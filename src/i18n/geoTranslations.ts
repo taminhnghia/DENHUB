@@ -258,3 +258,261 @@ export const GEO_UI: Record<Locale, {
     maxDestinations: 'Límite de 3 destinos alcanzado.',
   },
 };
+
+export interface GeoExtendedCopy {
+  findBtn: string;
+  advancedFilters: string;
+  allVietnam: string;
+  allRadii: string;
+  resetFilters: string;
+  compareBtn: string;
+  engineLabel: string;
+  resultsUnit: string;
+  openSlotsUnit: string;
+  availabilityDateLabel: string;
+  availabilityUnknown: string;
+  noResultsTitle: string;
+  noResultsDesc: string;
+  prodEmptyTitle: string;
+  prodEmptyDesc: string;
+  prodUnconfiguredTitle: string;
+  prodUnconfiguredDesc: string;
+  prodTitle: string;
+  prodSubtitle: string;
+  locationOk: string;
+  locationDenied: string;
+  locationUnavailable: string;
+  areaSaved: string;
+  pinAdded: string;
+  clearAll: string;
+  noPinnedYet: string;
+  noSavedAreasYet: string;
+  filterModalTitle: string;
+  priceBandLabel: string;
+  languageLabel: string;
+  anyOption: string;
+  optBudget: string;
+  optStandard: string;
+  optPremium: string;
+  chkVerified: string;
+  chkOpenToday: string;
+  chk24h: string;
+  chkAvailable: string;
+  chkParking: string;
+  chkInsurance: string;
+  chkPediatric: string;
+  chkPromo: string;
+  applyBtn: string;
+  resetBtn: string;
+  compareModalTitle: string;
+  compareEmpty: string;
+  compareCriteria: string;
+  compareType: string;
+  compareSpecialties: string;
+  comparePrice: string;
+  compareAmenities: string;
+  clearCompare: string;
+  sheetExpand: string;
+  sheetCollapse: string;
+  shareBtn: string;
+  shareCopied: string;
+  closeLabel: string;
+  distanceLabel: string;
+  priceLabel: string;
+  specialtiesLabel: string;
+  dentistsLabel: string;
+  verifiedPublic: string;
+  verifiedDemo: string;
+  pendingVerify: string;
+  unverified: string;
+  sourceDemo: string;
+  sourceOsm: string;
+  sourceBranch: string;
+  sourceSelf: string;
+  sourceAdmin: string;
+  switchToLeaflet: string;
+  offlineListHint: string;
+  noHoursData: string;
+  smartChips: string[];
+}
+
+const GEO_EXT_VI: GeoExtendedCopy = {
+  findBtn: 'Tìm',
+  advancedFilters: 'Bộ lọc nâng cao',
+  allVietnam: 'Toàn quốc',
+  allRadii: 'Mọi bán kính',
+  resetFilters: 'Đặt lại lọc',
+  compareBtn: 'So sánh',
+  engineLabel: 'Trạng thái bản đồ',
+  resultsUnit: 'kết quả',
+  openSlotsUnit: 'khung giờ trống',
+  availabilityDateLabel: 'Ngày xem lịch',
+  availabilityUnknown: 'Chưa đủ dữ liệu giờ trống',
+  noResultsTitle: 'Không có cơ sở phù hợp bộ lọc',
+  noResultsDesc: 'Thử mở rộng bán kính hoặc đặt lại bộ lọc tìm kiếm.',
+  prodEmptyTitle: 'Chưa có cơ sở nào trong cơ sở dữ liệu thật',
+  prodEmptyDesc: 'Bản đồ nền Việt Nam vẫn hoạt động độc lập. Không tự động chèn dữ liệu giả vào Production.',
+  prodUnconfiguredTitle: 'Chưa kết nối Supabase dữ liệu thật',
+  prodUnconfiguredDesc: 'Bản đồ nền Việt Nam vẫn hiển thị bình thường. Hệ thống không tự fallback về dữ liệu Demo.',
+  prodTitle: 'Bản đồ nha khoa Việt Nam',
+  prodSubtitle: 'Dữ liệu công khai & cơ sở xác minh từ Supabase. Không hiển thị dữ liệu bệnh nhân hoặc dữ liệu Demo.',
+  locationOk: 'Đã lấy vị trí thiết bị cục bộ (không ghi vào URL công khai).',
+  locationDenied: 'Bạn đã từ chối quyền vị trí. Vui lòng chọn tỉnh/thành thủ công.',
+  locationUnavailable: 'Không xác định được vị trí. Đang giữ khu vực hiện tại.',
+  areaSaved: 'Đã lưu vùng tìm kiếm',
+  pinAdded: 'Đã ghim điểm đến tham chiếu.',
+  clearAll: 'Xóa tất cả',
+  noPinnedYet: 'Chưa ghim điểm tham chiếu.',
+  noSavedAreasYet: 'Bấm "Lưu vùng tìm" để lưu nhanh khu vực hiện tại.',
+  filterModalTitle: 'Bộ lọc tìm kiếm nha khoa nâng cao',
+  priceBandLabel: 'Phân khúc giá tham khảo',
+  languageLabel: 'Ngôn ngữ hỗ trợ',
+  anyOption: 'Tất cả',
+  optBudget: 'Tiết kiệm ($)',
+  optStandard: 'Phổ thông ($$)',
+  optPremium: 'Cao cấp ($$$)',
+  chkVerified: 'Đã xác minh',
+  chkOpenToday: 'Mở cửa hôm nay',
+  chk24h: 'Cấp cứu 24/7',
+  chkAvailable: 'Còn lịch trống',
+  chkParking: 'Có chỗ đậu xe',
+  chkInsurance: 'Chấp nhận bảo hiểm',
+  chkPediatric: 'Dịch vụ trẻ em',
+  chkPromo: 'Có ưu đãi',
+  applyBtn: 'Áp dụng',
+  resetBtn: 'Đặt lại',
+  compareModalTitle: 'So sánh cơ sở từ bản đồ',
+  compareEmpty: 'Chưa chọn cơ sở nào để so sánh.',
+  compareCriteria: 'Tiêu chí',
+  compareType: 'Phân loại',
+  compareSpecialties: 'Chuyên khoa',
+  comparePrice: 'Giá tham khảo',
+  compareAmenities: 'Bảo hiểm / Đậu xe',
+  clearCompare: 'Xóa danh sách so sánh',
+  sheetExpand: 'Mở danh sách',
+  sheetCollapse: 'Thu gọn danh sách',
+  shareBtn: 'Chia sẻ',
+  shareCopied: 'Đã sao chép liên kết cơ sở.',
+  closeLabel: 'Đóng',
+  distanceLabel: 'Khoảng cách ước tính',
+  priceLabel: 'Giá tham khảo',
+  specialtiesLabel: 'Chuyên khoa & tiện ích',
+  dentistsLabel: 'Bác sĩ tại cơ sở',
+  verifiedPublic: 'Đã xác minh',
+  verifiedDemo: 'Xác minh mẫu',
+  pendingVerify: 'Chờ xác minh',
+  unverified: 'Chưa xác minh',
+  sourceDemo: 'Dữ liệu mẫu Demo',
+  sourceOsm: 'Nguồn công khai OSM',
+  sourceBranch: 'Chi nhánh Supabase',
+  sourceSelf: 'Cơ sở tự đăng ký',
+  sourceAdmin: 'Quản trị xác minh',
+  switchToLeaflet: 'Chuyển sang Leaflet',
+  offlineListHint: 'Danh sách cơ sở vẫn hoạt động bình thường.',
+  noHoursData: 'Chưa có thông tin giờ mở cửa',
+  smartChips: [
+    'Nha khoa gần tôi',
+    'Nha khoa mở cửa hôm nay',
+    'Nha khoa trẻ em trong bán kính 5 km',
+    'Bác sĩ chỉnh nha tại Thành phố Hồ Chí Minh',
+    'Phòng khám Implant có lịch trống',
+    'Nha khoa có chỗ đậu xe',
+    'Nha khoa hỗ trợ bảo hiểm',
+    'Nha khoa có hỗ trợ tiếng Anh',
+  ],
+};
+
+const GEO_EXT_EN: GeoExtendedCopy = {
+  findBtn: 'Search',
+  advancedFilters: 'Advanced filters',
+  allVietnam: 'All Vietnam',
+  allRadii: 'Any radius',
+  resetFilters: 'Reset filters',
+  compareBtn: 'Compare',
+  engineLabel: 'Map status',
+  resultsUnit: 'results',
+  openSlotsUnit: 'open slots',
+  availabilityDateLabel: 'Availability date',
+  availabilityUnknown: 'Live availability not yet linked',
+  noResultsTitle: 'No locations match your filters',
+  noResultsDesc: 'Try expanding the radius or resetting active filters.',
+  prodEmptyTitle: 'No real facilities found in the database yet',
+  prodEmptyDesc: 'The Vietnam base map stays active independently. Demo data is never injected in Production.',
+  prodUnconfiguredTitle: 'Live Supabase directory not configured',
+  prodUnconfiguredDesc: 'The Vietnam base map still renders normally. Production never falls back to Demo data.',
+  prodTitle: 'Vietnam Dental Directory Map',
+  prodSubtitle: 'Public and verified Supabase facilities. No patient data or synthetic Demo records.',
+  locationOk: 'Local device position loaded (never written to public URLs).',
+  locationDenied: 'Location permission denied. Please pick a city manually.',
+  locationUnavailable: 'Unable to determine location. Keeping current view.',
+  areaSaved: 'Saved search area',
+  pinAdded: 'Reference destination pinned.',
+  clearAll: 'Clear all',
+  noPinnedYet: 'No pinned destinations yet.',
+  noSavedAreasYet: 'Click "Save area" to bookmark your current map view.',
+  filterModalTitle: 'Advanced dental search filters',
+  priceBandLabel: 'Indicative price tier',
+  languageLabel: 'Supported language',
+  anyOption: 'Any',
+  optBudget: 'Budget ($)',
+  optStandard: 'Standard ($$)',
+  optPremium: 'Premium ($$$)',
+  chkVerified: 'Verified',
+  chkOpenToday: 'Open today',
+  chk24h: 'Emergency 24/7',
+  chkAvailable: 'Slots available',
+  chkParking: 'Parking',
+  chkInsurance: 'Insurance accepted',
+  chkPediatric: 'Pediatric care',
+  chkPromo: 'Promotion',
+  applyBtn: 'Apply',
+  resetBtn: 'Reset',
+  compareModalTitle: 'Compare selected locations',
+  compareEmpty: 'No clinics selected for comparison.',
+  compareCriteria: 'Criteria',
+  compareType: 'Category',
+  compareSpecialties: 'Specialties',
+  comparePrice: 'Indicative price',
+  compareAmenities: 'Insurance / Parking',
+  clearCompare: 'Clear comparison',
+  sheetExpand: 'Show list',
+  sheetCollapse: 'Collapse list',
+  shareBtn: 'Share',
+  shareCopied: 'Clinic link copied to clipboard.',
+  closeLabel: 'Close',
+  distanceLabel: 'Estimated distance',
+  priceLabel: 'Indicative price',
+  specialtiesLabel: 'Specialties & amenities',
+  dentistsLabel: 'Dentists at location',
+  verifiedPublic: 'Verified',
+  verifiedDemo: 'Demo verified',
+  pendingVerify: 'Pending review',
+  unverified: 'Unverified',
+  sourceDemo: 'Demo seed data',
+  sourceOsm: 'Public OSM source',
+  sourceBranch: 'Supabase branch',
+  sourceSelf: 'Self-registered',
+  sourceAdmin: 'Admin verified',
+  switchToLeaflet: 'Switch to Leaflet',
+  offlineListHint: 'The clinic directory list remains available.',
+  noHoursData: 'Opening hours not provided',
+  smartChips: [
+    'Dental clinic near me',
+    'Open today',
+    'Pediatric dental within 5 km',
+    'Orthodontics in Ho Chi Minh City',
+    'Implant center with open slots',
+    'Dental clinic with parking',
+    'Insurance accepted',
+    'English speaking dentist',
+  ],
+};
+
+export const GEO_EXTENDED_UI: Record<Locale, GeoExtendedCopy> = {
+  vi: GEO_EXT_VI,
+  en: GEO_EXT_EN,
+  'zh-CN': GEO_EXT_EN,
+  ja: GEO_EXT_EN,
+  ko: GEO_EXT_EN,
+  es: GEO_EXT_EN,
+};

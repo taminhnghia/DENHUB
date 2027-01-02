@@ -4,7 +4,7 @@ import { CheckCircle2, AlertTriangle, Lock } from 'lucide-react';
 import { formatVnd } from '../../i18n/translations';
 import { useDenhub } from '../../services/store';
 import { checkRealPatientIntakeGate } from '../../services/supabaseDataClient';
-import { AUTHORITATIVE_SLOTS, DentalAvailabilityService } from '../../services/geo/availabilityService';
+import { AUTHORITATIVE_SLOTS, DentalAvailabilityService, getTodayVietnamDate } from '../../services/geo/availabilityService';
 import { Button, SectionHeading } from '../../components/ui/Primitives';
 
 const bookingSchema = z.object({
@@ -43,7 +43,7 @@ export const BookingPage: React.FC = () => {
   const [serviceId, setServiceId] = useState(params.get('serviceId') || dataset.services[0].id);
   const [practitionerId, setPractitionerId] = useState(params.get('doctorId') || dataset.practitioners[0].id);
   const [chairId, setChairId] = useState(() => dataset.chairs.find((c) => c.branchId === initialBranch)?.id || dataset.chairs[0].id);
-  const [date, setDate] = useState('2026-12-26');
+  const [date, setDate] = useState(() => getTodayVietnamDate());
   const [startTime, setStartTime] = useState('10:30');
   const [patientMode, setPatientMode] = useState<'existing' | 'new'>('existing');
   const [selectedPatientId, setSelectedPatientId] = useState(patients[0]?.id || '');

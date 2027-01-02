@@ -70,7 +70,12 @@ export interface GeoEntity {
   nearbyAmenities: string[];
   chairCount: number;
   image: string;
-  isDemo: true;
+  isDemo: boolean;
+  dataSource?: 'demo_seed' | 'osm_public' | 'self_registered' | 'admin_verified' | 'supabase_branch';
+  sourceAttribution?: string;
+  sourceUrl?: string;
+  lastSyncedAt?: string;
+  availabilityKnown?: boolean;
 }
 
 export interface GeoDentistSummary {

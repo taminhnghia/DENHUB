@@ -3,6 +3,7 @@ import { ShieldAlert, Send } from 'lucide-react';
 import { formatVnd } from '../../i18n/translations';
 import { useDenhub } from '../../services/store';
 import { Button, SectionHeading } from '../../components/ui/Primitives';
+import { getTodayVietnamDate } from '../../services/geo/availabilityService';
 
 export const CrmPage: React.FC = () => {
   const { dataset, toggleLeadConsent } = useDenhub();
@@ -208,12 +209,13 @@ export const AiAssistantPage: React.FC = () => {
     }
 
     const lowStock = inventoryLots.filter((l) => l.quantity < l.minLevel || l.recalled).length;
-    const todayCnt = appointments.filter((a) => a.date === '2026-12-26').length;
+    const todayIso = getTodayVietnamDate();
+    const todayCnt = appointments.filter((a) => a.date === todayIso).length;
     const unpaidCnt = invoices.filter((i) => i.status === 'unpaid' || i.status === 'partial').length;
     const fallbackText =
       locale === 'vi'
-        ? `[Chế độ cục bộ — Gemini tùy chọn chưa bật] Tóm tắt vận hành mẫu: ${todayCnt} lịch hẹn ngày 26/12, ${lowStock} lô vật tư cần chú ý và ${unpaidCnt} hóa đơn chưa tất toán.`
-        : `[Local fallback — optional Gemini not configured] Demo ops summary: ${todayCnt} appointments on 26/12, ${lowStock} inventory lots flagged, and ${unpaidCnt} unpaid/partial invoices.`;
+        ? `[Chế độ cục bộ — Gemini tùy chọn chưa bật] Tóm tắt vận hành mẫu: ${todayCnt} lịch hẹn ngày ${todayIso}, ${lowStock} lô vật tư cần chú ý và ${unpaidCnt} hóa đơn chưa tất toán.`
+        : `[Local fallback — optional Gemini not configured] Demo ops summary: ${todayCnt} appointments on ${todayIso}, ${lowStock} inventory lots flagged, and ${unpaidCnt} unpaid/partial invoices.`;
     setMessages((prev) => [...prev, { role: 'assistant', tag: 'LOCAL_FALLBACK', text: fallbackText }]);
   };
 

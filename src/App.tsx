@@ -6,6 +6,7 @@ import { CommandPalette } from './components/layout/CommandPalette';
 import { WorkspaceShell } from './components/layout/WorkspaceShell';
 import { ToastList } from './components/ui/Primitives';
 import { OfflineIndicator } from './components/ui/OfflineIndicator';
+import { PWAUpdatePrompt } from './components/ui/PWAUpdatePrompt';
 
 // HomePage loads eagerly for fastest first paint; heavy routes & map/chart workspaces are code-split
 import { HomePage } from './pages/public/HomePage';
@@ -218,6 +219,7 @@ const RouterView: React.FC = () => {
       )}
       <CommandPalette />
       <OfflineIndicator />
+      <PWAUpdatePrompt />
       <ToastList toasts={toasts} onDismiss={dismissToast} />
     </>
   );
