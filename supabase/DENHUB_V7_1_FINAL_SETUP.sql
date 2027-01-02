@@ -27,12 +27,12 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $fn$
   SELECT EXISTS (
     SELECT 1 FROM public.users
     WHERE id = auth.uid() AND is_platform_admin = TRUE
   );
-$;$ddl$;
+$fn$;$ddl$;
   END IF;
   IF to_regprocedure('public.is_org_member(uuid)') IS NULL THEN
     EXECUTE $ddl$CREATE FUNCTION public.is_org_member(p_org_id UUID)
@@ -41,14 +41,14 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $fn$
   SELECT public.is_platform_admin() OR EXISTS (
     SELECT 1 FROM public.organization_members
     WHERE organization_id = p_org_id
       AND user_id = auth.uid()
       AND is_active = TRUE
   );
-$;$ddl$;
+$fn$;$ddl$;
   END IF;
   IF to_regprocedure('public.has_org_role(uuid,text[])') IS NULL THEN
     EXECUTE $ddl$CREATE FUNCTION public.has_org_role(p_org_id UUID, p_roles TEXT[])
@@ -57,7 +57,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $fn$
   SELECT public.is_platform_admin() OR EXISTS (
     SELECT 1 FROM public.organization_members
     WHERE organization_id = p_org_id
@@ -65,7 +65,7 @@ AS $
       AND is_active = TRUE
       AND role_id = ANY(p_roles)
   );
-$;$ddl$;
+$fn$;$ddl$;
   END IF;
 END;
 $restore$;
